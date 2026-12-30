@@ -2699,8 +2699,9 @@ end
 -- Eat/drink/mud: server cek jarak, kunjungan teleport kilat
 -- (remote saja terbukti tidak diterima server).
 local visiting = false
-local function visitResource(entry, dist, remoteName, label)
+local function visitResource(entry, dist, remoteName, label, burst)
 	if not entry then return end
+	burst = burst or 1
 	if dist and dist <= 40 then
 		fire(remoteName, entry)
 		logUi(label .. " (" .. math.floor(dist) .. " studs)")
@@ -2714,15 +2715,20 @@ local function visitResource(entry, dist, remoteName, label)
 	task.spawn(function()
 		-- pcall + reset flag selalu: error di tengah (respawn/mati)
 		-- tidak boleh mematikan Auto Eat/Drink/Mud selamanya.
+		-- Burst: sekali teleport, makan/minum berkali-kali baru
+		-- pulang, supaya bar cepat penuh.
 		local home = root.CFrame
 		local ok, err = pcall(function()
 			AC.grace()
 			root.CFrame = CFrame.new(target + Vector3.new(0, 4, 0))
 				* (home - home.Position)
 			root.AssemblyLinearVelocity = Vector3.zero
-			task.wait(0.3)
-			fire(remoteName, entry)
-			task.wait(0.15)
+			task.wait(0.2)
+			for i = 1, burst do
+				fire(remoteName, entry)
+				if i < burst then task.wait(0.3) end
+			end
+			task.wait(0.1)
 		end)
 		-- Pulang hanya kalau root masih karakter yang sama
 		if root.Parent and getRoot() == root then
@@ -2762,7 +2768,7 @@ local function appetiteOf()
 end
 local cachedFoodData, cachedCreatureInfo
 local visitRotation = 0
-startLoop(1.6, function()
+startLoop(0.8, function()
 	visitRotation = visitRotation + 1
 	local appetite = appetiteOf()
 	local foodFull = appetite and slotStat("Food")
@@ -2836,7 +2842,7 @@ startLoop(1.6, function()
 					or fd.Diet == "Omnivore"
 					or fd.Diet == myDiet
 			end)
-		visitResource(food, d, "Food", "eat")
+		visitResource(food, d, "Food", "eat", 3)
 	end
 	if S.autoMud and order == 2 then
 		local mud, d = nearestFolderEntry("Interactions/Mud")
@@ -2849,7 +2855,7 @@ startLoop(1.6, function()
 					and not m:GetAttribute("IsPoisoned")
 					and not m:GetAttribute("CorruptedWater")
 			end)
-		visitResource(lake, d, "DrinkRemote", "drink")
+		visitResource(lake, d, "DrinkRemote", "drink", 3)
 	end
 end)
 
