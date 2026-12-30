@@ -84,3 +84,5 @@ Belum dites in-game; kalau ada error, kirim log console-nya.
   bergerak, tanpa animasi), _updateSitLayData dinetralkan di
   karakter, server tetap dikirimi Lay(true) + Resting dan
   di-reassert tiap 3 detik.
+- Laydown: aktivasi otomatis menunggu karakter diam dulu
+  (kecepatan < 5), re-assert hanya saat diam lagi.

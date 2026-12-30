@@ -2560,18 +2560,31 @@ local function layActivate()
 	fire("StateAilment", "Resting")
 end
 local layFailCount, layNextTryAt, layAssertAt = 0, 0, 0
-startLoop(1, function()
+local function layStill()
+	-- Aktivasi Lay hanya diterima server saat karakter diam;
+	-- sesudah aktif, bergerak bebas tidak membatalkannya.
+	local root = getRoot()
+	if not root then return false end
+	return root.AssemblyLinearVelocity.Magnitude < 5
+end
+startLoop(0.5, function()
 	local resting = restingActive()
+	local waitingStill = false
 	if S.laydown then
-		if not resting and os.clock() >= layNextTryAt then
-			layActivate()
-			layFailCount = layFailCount + 1
-			-- Backoff: kalau server terus menolak, jangan spam
-			layNextTryAt = os.clock() + math.min(1 + layFailCount, 10)
-			layAssertAt = os.clock() + 3
-		elseif resting and os.clock() >= layAssertAt then
-			-- Re-assert berkala: server bisa membatalkan Lay saat
-			-- karakter bergerak jauh/terbang/renang.
+		if not resting then
+			if not layStill() then
+				waitingStill = true
+			elseif os.clock() >= layNextTryAt then
+				layActivate()
+				layFailCount = layFailCount + 1
+				-- Backoff: kalau server terus menolak, jangan spam
+				layNextTryAt = os.clock()
+					+ math.min(1 + layFailCount, 10)
+				layAssertAt = os.clock() + 3
+			end
+		elseif os.clock() >= layAssertAt and layStill() then
+			-- Re-assert hanya saat diam lagi, supaya tidak
+			-- mengganggu state yang sudah aktif saat bergerak.
 			layActivate()
 			layAssertAt = os.clock() + 3
 		end
@@ -2581,7 +2594,9 @@ startLoop(1, function()
 		pcall(function()
 			LayStatusObj:Set(resting
 				and "Laydown: ON (server anggap tiduran, bebas gerak)"
-				or "Laydown: off")
+				or waitingStill
+					and "Laydown: menunggu diam untuk aktivasi..."
+					or "Laydown: off")
 		end)
 	end
 end)
@@ -2777,7 +2792,7 @@ end)
 pMain:AddToggle({ Name = "Unlimited Laydown (tanpa animasi)",
 	Flag = "laydown", Callback = function(v)
 		S.laydown = v
-		if v then layActivate() else layRelease() end
+		if not v then layRelease() end
 		logUi("laydown " .. tostring(v))
 	end })
 LayStatusObj = pMain:AddLabel("Laydown: off")
