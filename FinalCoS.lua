@@ -107,6 +107,8 @@ local S = {
 	hitbox = false, hitboxMult = 3,
 	potato = false, potatoFx = true, potatoMat = true, potatoTex = false,
 	potatoCrowd = true, potatoFog = 300,
+	potatoLights = true, potatoMute = true, potatoStream = true,
+	potatoHideFar = true, potatoHideDist = 250,
 	tweenOn = true, tweenMode = "Auto",
 	biteSpeed = 1,
 	autoLobby = false, autoLobbyPct = 10,
@@ -2118,12 +2120,22 @@ S.potatoFxClasses = {
     ParticleEmitter = true, Trail = true, Beam = true,
     Smoke = true, Fire = true, Sparkles = true,
 }
+S.potatoLightClasses = {
+    PointLight = true, SpotLight = true, SurfaceLight = true,
+}
 local function potatoApply(inst)
-    if S.potatoFx and S.potatoFxClasses[inst.ClassName] then
+    local cn = inst.ClassName
+    if S.potatoFx and S.potatoFxClasses[cn] then
         potatoSave(inst, "Enabled")
         inst.Enabled = false
-    elseif S.potatoTex and (inst.ClassName == "Decal"
-        or inst.ClassName == "Texture") then
+    elseif S.potatoLights and S.potatoLightClasses[cn] then
+        -- Lampu dinamis itu mahal di GPU mobile
+        potatoSave(inst, "Enabled")
+        inst.Enabled = false
+    elseif S.potatoMute and cn == "Sound" then
+        potatoSave(inst, "Volume")
+        inst.Volume = 0
+    elseif S.potatoTex and (cn == "Decal" or cn == "Texture") then
         potatoSave(inst, "Transparency")
         inst.Transparency = 1
     end
@@ -2202,6 +2214,29 @@ end
 startLoop(5, function()
     if S.potato and S.potatoCrowd then potatoCrowdSweep() end
 end)
+S.potatoHidden = setmetatable({}, { __mode = "k" })
+startLoop(2, function()
+    if not (S.potato and S.potatoHideFar) then return end
+    local root = getRoot()
+    local chars = WS:FindFirstChild("Characters")
+    if not (root and chars) then return end
+    for _, model in ipairs(chars:GetChildren()) do
+        if model.Name == LP.Name then continue end
+        local part = model.PrimaryPart
+            or model:FindFirstChild("HumanoidRootPart")
+        if not part then continue end
+        local far = (part.Position - root.Position).Magnitude
+            > S.potatoHideDist
+        if far ~= (S.potatoHidden[model] == true) then
+            S.potatoHidden[model] = far or nil
+            for _, inst in ipairs(model:GetDescendants()) do
+                if inst:IsA("BasePart") then
+                    inst.LocalTransparencyModifier = far and 1 or 0
+                end
+            end
+        end
+    end
+end)
 
 local function setPotato(on)
     potatoGen = potatoGen + 1 -- batalkan sweep lama yang masih jalan
@@ -2221,6 +2256,40 @@ local function setPotato(on)
         potatoSave(Lighting, "FogStart")
         Lighting.FogStart = S.potatoFog * 0.5
         Lighting.FogEnd = S.potatoFog
+        -- Lighting paling murah: tanpa pantulan environment,
+        -- atmosphere dan bintang dimatikan.
+        for _, prop in ipairs({ "EnvironmentDiffuseScale",
+            "EnvironmentSpecularScale" }) do
+            potatoSave(Lighting, prop)
+            pcall(function() Lighting[prop] = 0 end)
+        end
+        for _, inst in ipairs(Lighting:GetChildren()) do
+            if inst.ClassName == "Atmosphere" then
+                potatoSave(inst, "Density")
+                potatoSave(inst, "Haze")
+                pcall(function()
+                    inst.Density = 0
+                    inst.Haze = 0
+                end)
+            elseif inst.ClassName == "Sky" then
+                potatoSave(inst, "CelestialBodiesShown")
+                potatoSave(inst, "StarCount")
+                pcall(function()
+                    inst.CelestialBodiesShown = false
+                    inst.StarCount = 0
+                end)
+            end
+        end
+        if S.potatoStream then
+            -- Streaming radius pendek: dunia jauh tidak dimuat,
+            -- ini penghemat terbesar di device kentang.
+            potatoSave(WS, "StreamingTargetRadius")
+            potatoSave(WS, "StreamingMinRadius")
+            pcall(function()
+                WS.StreamingTargetRadius = 450
+                WS.StreamingMinRadius = 300
+            end)
+        end
         local terrain = WS:FindFirstChildOfClass("Terrain")
         if terrain then
             potatoSave(terrain, "Decoration")
@@ -2239,8 +2308,9 @@ local function setPotato(on)
             -- Saring murah: streaming memicu ribuan event, yang
             -- bukan FX/decal langsung dibuang tanpa antre.
             local cn = inst.ClassName
-            if not (S.potatoFxClasses[cn] or cn == "Decal"
-                or cn == "Texture") then
+            if not (S.potatoFxClasses[cn]
+                or S.potatoLightClasses[cn] or cn == "Sound"
+                or cn == "Decal" or cn == "Texture") then
                 return
             end
             queue[#queue + 1] = inst
@@ -2262,6 +2332,16 @@ local function setPotato(on)
     else
         if potatoConn then potatoConn:Disconnect() potatoConn = nil end
         table.clear(potatoCrowdDone)
+        for model in pairs(S.potatoHidden) do
+            if model.Parent then
+                for _, inst in ipairs(model:GetDescendants()) do
+                    if inst:IsA("BasePart") then
+                        inst.LocalTransparencyModifier = 0
+                    end
+                end
+            end
+        end
+        table.clear(S.potatoHidden)
         potatoRestoreAll()
         if potatoQualitySaved ~= nil then
             pcall(function()
@@ -2338,6 +2418,42 @@ pPotato:AddToggle({ Name = "Ringankan creature pemain lain",
             else potatoRefresh() end
         end
     end })
+pPotato:AddToggle({ Name = "Matikan semua lampu dunia",
+    Description = "PointLight/SpotLight/SurfaceLight mati, hemat GPU",
+    Flag = "potatoLights", Default = true, Callback = function(v)
+        S.potatoLights = v
+        potatoRefresh()
+    end })
+pPotato:AddToggle({ Name = "Matikan suara dunia",
+    Flag = "potatoMute", Default = true, Callback = function(v)
+        S.potatoMute = v
+        potatoRefresh()
+    end })
+pPotato:AddToggle({ Name = "Streaming radius pendek",
+    Description = "Dunia jauh tidak dimuat (450 stud), penghemat terbesar",
+    Flag = "potatoStream", Default = true, Callback = function(v)
+        S.potatoStream = v
+        if S.potato then setPotato(true) end
+    end })
+pPotato:AddToggle({ Name = "Sembunyikan creature jauh",
+    Flag = "potatoHideFar", Default = true, Callback = function(v)
+        S.potatoHideFar = v
+        if not v then
+            for model in pairs(S.potatoHidden) do
+                if model.Parent then
+                    for _, inst in ipairs(model:GetDescendants()) do
+                        if inst:IsA("BasePart") then
+                            inst.LocalTransparencyModifier = 0
+                        end
+                    end
+                end
+            end
+            table.clear(S.potatoHidden)
+        end
+    end })
+pPotato:AddSlider({ Name = "Jarak sembunyi creature (stud)",
+    Min = 100, Max = 1000, Default = 250, Flag = "potatoHideDist",
+    Callback = function(v) S.potatoHideDist = v end })
 pPotato:AddSlider({ Name = "Jarak pandang / fog (stud)", Min = 100,
     Max = 2000, Default = 300, Flag = "potatoFog",
     Callback = function(v)
@@ -2351,8 +2467,9 @@ pPotato:AddSlider({ Name = "FPS cap", Min = 20, Max = 120, Default = 60,
     Flag = "fpsCap", Callback = function(v)
         if setfpscap then pcall(setfpscap, v) end
     end })
-pPotato:AddLabel("Potato: quality level 1, shadow mati, post-effect "
-    .. "mati, rumput terrain mati, partikel mati. Toggle off = restore.")
+pPotato:AddLabel("Potato maksimal: quality 1, shadow/lampu/partikel/"
+    .. "post-effect/suara mati, streaming pendek, creature jauh "
+    .. "disembunyikan. Toggle off = semua direstore.")
 
 
 ----------------------------------------------------------------

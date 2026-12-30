@@ -106,3 +106,10 @@ Belum dites in-game; kalau ada error, kirim log console-nya.
 - Eat/Drink burst 3x per kunjungan teleport, loop 0,8 detik.
 - Tombol pintu HUD (Return) = Instant Lobby langsung,
   toggle "Tombol pintu = Instant Lobby" default nyala.
+
+## Potato maksimal
+- Lampu dunia, suara dunia, atmosphere/bintang, pantulan
+  environment dimatikan.
+- Streaming radius 450/300 (dunia jauh tidak dimuat).
+- Creature pemain lain di atas jarak slider disembunyikan.
+- Semua direstore saat Potato OFF.
