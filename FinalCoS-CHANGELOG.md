@@ -61,3 +61,18 @@ Belum dites in-game; kalau ada error, kirim log console-nya.
 - Adapter menjaga API lama, jadi seluruh kode fitur tidak berubah.
 - Kalau KochiUI gagal load, fitur tetap jalan tanpa panel.
 - File menyusut dari 9.208 menjadi ~3.850 baris.
+
+## Perbaikan fitur mati (audit lawan dump)
+- Snowballs: cari snow pile terdekat via tag Winter2026SnowPile,
+  teleport, kirim folder.Name seperti jalur asli game.
+- Auto Complete Mission dikunci toggle izin token terpisah;
+  tanpa izin, FullMissionUnlockToken tidak disentuh.
+- Token memakai UseTokenRemote(nama, slotAktif) per token,
+  bukan BulkUseTokenRemote.
+- Breath ON/OFF memanggil objek Breath karakter (Fire/Stop),
+  bukan cuma BreathToggle.
+- SpeedGuard/strict membaca attribute terkompresi "s"/"ss".
+- Ikon tab hanya yang terbukti ada di KochiUI.
+- Status SonicWings/HideInfo/HideScent dibuang (tanpa efek).
+- Kill Aura radius maks 40; Ability no-cooldown dilabeli client.
+- Tombol tempat bisa di-refresh setelah streaming wilayah baru.

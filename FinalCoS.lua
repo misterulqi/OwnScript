@@ -276,7 +276,8 @@ local function handleDetection(...)
 		local hum  = char and char:FindFirstChildOfClass("Humanoid")
 		local data = char and char:FindFirstChild("Data")
 		if hum and data then
-			local base = data:GetAttribute("Speed")
+			local base = data:GetAttribute("s")
+				or data:GetAttribute("Speed")
 			if typeof(base) == "number" then
 				hum.WalkSpeed = base
 			end
@@ -344,8 +345,10 @@ local function guardStep()
 
 	-- Cap terhadap kecepatan tertinggi yang sah (sprint bisa jauh di
 	-- atas Speed jalan), bukan Speed jalan saja.
-	local base = data:GetAttribute("Speed")
-	local sprint = data:GetAttribute("SprintSpeed")
+	-- Nama attribute di model terkompresi: Speed="s", SprintSpeed="ss"
+	local base = data:GetAttribute("s") or data:GetAttribute("Speed")
+	local sprint = data:GetAttribute("ss")
+		or data:GetAttribute("SprintSpeed")
 	if typeof(sprint) == "number" and sprint > 0 then
 		base = math.max(typeof(base) == "number" and base or 0, sprint)
 	end
@@ -1514,9 +1517,11 @@ function Tab:AddSection(title, _expanded)
 	return setmetatable({ _tab = self._tab }, Section)
 end
 
+-- Hanya ikon yang terbukti ada di KochiUI (dipakai panel SAD);
+-- ikon invalid bisa membuat AddTab error dan tab jadi dummy.
 local TAB_ICONS = {
-	Main = "home", Combat = "sword", Movement = "bolt",
-	Teleport = "map", ESP = "eye", Status = "star",
+	Main = "home", Combat = "sword", Movement = "list",
+	Teleport = "list", ESP = "eye", Status = "eye",
 	Farm = "list", Potato = "gear", Misc = "gear",
 }
 local Window = {}
@@ -1921,10 +1926,13 @@ pTP:AddButton({ Name = "Nearest mushroom", ButtonText = "Go", Callback = functio
 end })
 pTP:AddLabel("Regions / shrines (live from map):")
 
+S.placeButtonsSeen = {}
 local function addPlaceButtons(path)
 	local list = childrenOf(path)
 	table.sort(list, function(a, b) return a.Name < b.Name end)
 	for _, inst in ipairs(list) do
+		if S.placeButtonsSeen[path .. "/" .. inst.Name] then continue end
+		S.placeButtonsSeen[path .. "/" .. inst.Name] = true
 		pTP:AddButton({ Name = inst.Name, ButtonText = "Go", Callback = function()
 			local position = posOf(inst)
 			if position then teleportTo(position + Vector3.new(0, 15, 0), inst.Name)
@@ -1935,6 +1943,14 @@ end
 addPlaceButtons("Interactions/Regions")
 addPlaceButtons("Interactions/Subregions")
 addPlaceButtons("Interactions/Warden Shrines")
+pTP:AddButton({ Name = "Refresh daftar tempat", ButtonText = "Refresh",
+	Description = "Map streaming: wilayah jauh baru muncul setelah kamu dekat. Pencet ini untuk menambah yang baru ter-stream.",
+	Callback = function()
+		addPlaceButtons("Interactions/Regions")
+		addPlaceButtons("Interactions/Subregions")
+		addPlaceButtons("Interactions/Warden Shrines")
+		logUi("daftar tempat di-refresh")
+	end })
 
 ----------------------------------------------------------------
 -- 8. TAB COMBAT + POTATO
@@ -3234,10 +3250,11 @@ pCombat:AddToggle({ Name = "Kill Aura",
 	Flag = "killAura",
 	Callback = function(v) S.killAura = v end })
 pCombat:AddSlider({ Name = "Kill Aura radius (stud)",
-	Min = 10, Max = 200, Default = 30, Flag = "killAuraRadius",
+	Description = "Server mengecek jarak gigitan asli; radius besar tidak menambah damage",
+	Min = 10, Max = 40, Default = 30, Flag = "killAuraRadius",
 	Callback = function(v) S.killAuraRadius = v end })
-pCombat:AddToggle({ Name = "Ability tanpa cooldown",
-	Description = "Cooldown semua ability aktif jadi 0",
+pCombat:AddToggle({ Name = "Ability tanpa cooldown (client)",
+	Description = "Cooldown lokal jadi 0; server tetap memakai cooldown aslinya",
 	Flag = "abilityNoCd",
 	Callback = function(v) S.abilityNoCd = v end })
 pSpeed:AddToggle({ Name = "Unlimited Aerial Boost",
@@ -3262,9 +3279,6 @@ local STATUS_LIST = {
 	{ "AgileSwimmer", "Agile Swimmer", "Oxygen, stamina & swim speed naik" },
 	{ "Enriched", "Enriched", "Stamina & stamina regen naik" },
 	{ "StaminaBoost", "Stamina Boost", "Stamina regen naik" },
-	{ "SonicWings", "Sonic Wings", "Flier bisa hover tanpa stamina" },
-	{ "HideInfo", "Hide Info", "Anti bau + anti Keen Observer" },
-	{ "HideScent", "Hide Scent", "Tidak tercium pemain lain" },
 }
 S.status = S.status or {}
 
@@ -3420,6 +3434,7 @@ S.autoCall = false
 S.callType = 1
 S.autoToken = false
 S.autoCompleteMission = false
+	S.allowMissionToken = false
 S.espFood = false
 S.espWater = false
 S.espCandy = false
@@ -3446,10 +3461,26 @@ pAksi:AddSlider({ Name = "Tipe call (1-4)", Min = 1, Max = 4,
 startLoop(5, function()
 	if S.autoCall then fire("Call", S.callType) end
 end)
+-- BreathToggle saja cuma pemberitahuan ke server; beam + hit
+-- detection dijalankan objek Breath client, jadi panggil itu.
+S.breathSet = function(on)
+	local char = ownCharacter()
+	local breath = char and char.Breath
+	if breath and breath.Fire and breath.Stop then
+		local ok, err = pcall(function()
+			if on then breath:Fire() else breath:Stop() end
+		end)
+		logUi("breath " .. (on and "ON" or "OFF")
+			.. (ok and "" or (": " .. tostring(err))))
+	else
+		fire("BreathToggle", on)
+		logUi("breath: objek Breath tidak ketemu, kirim remote saja")
+	end
+end
 pAksi:AddButton({ Name = "Breath ON", ButtonText = "Fire",
-	Callback = function() fire("BreathToggle", true) end })
+	Callback = function() S.breathSet(true) end })
 pAksi:AddButton({ Name = "Breath OFF", ButtonText = "Stop",
-	Callback = function() fire("BreathToggle", false) end })
+	Callback = function() S.breathSet(false) end })
 pAksi:AddButton({ Name = "Sit", ButtonText = "Sit",
 	Callback = function() fire("Sit", true) end })
 
@@ -3499,7 +3530,10 @@ pSpawn:AddButton({ Name = "Store creature aktif", ButtonText = "Store",
 		end
 	end })
 
--- Ekonomi: convert shooms + pakai token (BulkUseTokenRemote)
+-- Ekonomi: convert shooms + pakai token.
+-- Jalur asli game: UseTokenRemote(namaToken, namaSlot) per token
+-- (InventoryGui). BulkUseTokenRemote hanya untuk token skip
+-- battlepass, jadi tidak dipakai di sini.
 local pEko = TAB.Farm:AddSection("Ekonomi & Token", true)
 pEko:AddSlider({ Name = "Jumlah convert Shooms", Min = 10, Max = 10000,
 	Default = 100, Step = 10, Flag = "convertAmount",
@@ -3531,18 +3565,30 @@ local TOKEN_LIST = {
 for _, tokenName in ipairs(TOKEN_LIST) do
 	pEko:AddButton({ Name = "Pakai " .. tokenName, ButtonText = "Use",
 		Callback = function()
-			local remote = getRemote("BulkUseTokenRemote")
-			if remote then
-				task.spawn(function()
+			local remote = getRemote("UseTokenRemote")
+			if not remote then return end
+			task.spawn(function()
+				local settings = LP:FindFirstChild("Settings")
+				local slotValue = settings
+					and settings:FindFirstChild("Slot")
+				local slot = slotValue and slotValue.Value
+				local slotName = slot and slot.Name or nil
+				local used = 0
+				for _ = 1, S.tokenAmount do
 					local ok, res = pcall(function()
-						return remote:InvokeServer(
-							tokenName, S.tokenAmount)
+						return remote:InvokeServer(tokenName, slotName)
 					end)
-					logUi("token " .. tokenName .. " x"
-						.. S.tokenAmount .. ": "
-						.. tostring(ok and res or res))
-				end)
-			end
+					if ok and res == true then
+						used = used + 1
+					else
+						logUi("token " .. tokenName .. " berhenti: "
+							.. tostring(ok and res or res))
+						break
+					end
+					task.wait(0.3)
+				end
+				logUi("token " .. tokenName .. " terpakai x" .. used)
+			end)
 		end })
 end
 pEko:AddLabel("Token yang tidak kamu punya akan ditolak server. "
@@ -3590,12 +3636,23 @@ pFarm:AddToggle({ Name = "Auto Token Spawn pickup", Flag = "autoToken",
 		end
 	end })
 
--- Auto complete mission: coba selesaikan lalu claim (server validasi)
+-- Auto complete mission: CompleteMissionRemote MEMAKAI
+-- FullMissionUnlockToken (cek HasEnoughOfItem di MissionsGui).
+-- Tanpa izin eksplisit di bawah, loop ini tidak menyentuh remote
+-- itu sama sekali supaya token tidak terbakar diam-diam.
+pFarm:AddToggle({ Name = "Izinkan pakai FullMissionUnlockToken",
+	Flag = "allowMissionToken",
+	Description = "WAJIB nyala untuk Auto Complete. Setiap misi yang di-complete membakar 1 token.",
+	Callback = function(v) S.allowMissionToken = v end })
 pFarm:AddToggle({ Name = "Auto Complete Mission", Flag = "autoComplete",
-	Description = "Coba CompleteMissionRemote sebelum claim; yang belum memenuhi syarat ditolak server",
+	Description = "Complete semua misi belum-claim tiap 45 detik, membakar FullMissionUnlockToken per misi",
 	Callback = function(v) S.autoCompleteMission = v end })
 startLoop(45, function()
 	if not S.autoCompleteMission then return end
+	if not S.allowMissionToken then
+		logUi("auto complete: izin token mati, tidak ada token dibakar")
+		return
+	end
 	local data = LP:FindFirstChild("PlayerGui")
 		and LP.PlayerGui:FindFirstChild("PlayerDataGui")
 		and LP.PlayerGui.PlayerDataGui:FindFirstChild("Data")
@@ -3630,17 +3687,43 @@ pWinter:AddButton({ Name = "Claim hadiah pohon Natal",
 			end)
 		end
 	end })
-pWinter:AddButton({ Name = "Ambil snowballs", ButtonText = "Take",
+pWinter:AddButton({ Name = "Ambil snowballs (pile terdekat)",
+	ButtonText = "Take",
+	Description = "Teleport ke snow pile terdekat lalu ambil, seperti jalur asli game",
 	Callback = function()
 		local remote = getRemote("Winter2026TakeSnowballs")
-		if remote then
-			task.spawn(function()
-				local ok, res = pcall(function()
-					return remote:InvokeServer()
-				end)
-				logUi("snowballs: " .. tostring(ok and res or res))
-			end)
+		local root = getRoot()
+		if not (remote and root) then return end
+		local cs = game:GetService("CollectionService")
+		local best, bestPos, bestDist
+		for _, folder in ipairs(cs:GetTagged("Winter2026SnowPile")) do
+			local pos = folder:GetAttribute("Position")
+			if typeof(pos) ~= "Vector3" then pos = posOf(folder) end
+			if pos then
+				local d = (root.Position - pos).Magnitude
+				if not bestDist or d < bestDist then
+					best, bestPos, bestDist = folder, pos, d
+				end
+			end
 		end
+		if not best then
+			logUi("snowballs: tidak ada snow pile ter-stream di dekatmu")
+			return
+		end
+		task.spawn(function()
+			if bestDist > 40 then
+				teleportTo(bestPos + Vector3.new(0, 5, 0), "snow pile")
+				task.wait(0.4)
+			end
+			local ok, res, refill = pcall(function()
+				return remote:InvokeServer(best.Name)
+			end)
+			logUi("snowballs dari " .. best.Name .. ": "
+				.. tostring(ok and res or res)
+				.. (type(refill) == "number"
+					and (" (refill s/d " .. math.floor(refill) .. ")")
+					or ""))
+		end)
 	end })
 
 -- ESP tambahan: food / water / candy / currency (pooling)
