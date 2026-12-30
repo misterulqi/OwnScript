@@ -52,3 +52,12 @@ Belum dites in-game; kalau ada error, kirim log console-nya.
 - Winter Event: tombol claim hadiah pohon Natal dan ambil snowballs.
 - ESP tambahan (tab ESP): Food, Water, Candy Cane, Currency, semua pooling.
 - Semua toggle baru ikut direset saat unload.
+
+## Panel diganti KochiUI (Steal & Defend)
+- Panel VD embedded (~6.000 baris) dibuang; sekarang memakai KochiUI
+  yang sama dengan Ulqi SAD Slim, dimuat dari GitHub kochidevv.
+- Logo Ulqi, ukuran window 760x500, HUD snap ke ujung layar,
+  drag khusus jari pertama, konfirmasi Yes/No sebelum close.
+- Adapter menjaga API lama, jadi seluruh kode fitur tidak berubah.
+- Kalau KochiUI gagal load, fitur tetap jalan tanpa panel.
+- File menyusut dari 9.208 menjadi ~3.850 baris.
