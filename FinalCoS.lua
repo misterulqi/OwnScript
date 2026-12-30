@@ -2236,12 +2236,6 @@ startLoop(3, function()
                     potatoSave(inst, "EvaluationThrottled")
                     inst.EvaluationThrottled = true
                 end)
-            elseif inst:IsA("BasePart") then
-                -- Fisika lokal: creature lain tidak perlu tabrakan
-                potatoSave(inst, "CanCollide")
-                potatoSave(inst, "CanTouch")
-                inst.CanCollide = false
-                inst.CanTouch = false
             end
         end
     end
@@ -2496,8 +2490,8 @@ pPotato:AddToggle({ Name = "Sembunyikan creature jauh",
 pPotato:AddSlider({ Name = "Jarak sembunyi creature (stud)",
     Min = 100, Max = 1000, Default = 250, Flag = "potatoHideDist",
     Callback = function(v) S.potatoHideDist = v end })
-pPotato:AddToggle({ Name = "Throttle animasi + fisika creature lain",
-    Description = "Hemat CPU: animasi jarang dievaluasi, tabrakan lokal mati",
+pPotato:AddToggle({ Name = "Throttle animasi creature lain",
+    Description = "Hemat CPU: animasi creature lain jarang dievaluasi",
     Flag = "potatoAnim", Default = true, Callback = function(v)
         S.potatoAnim = v
         potatoRefresh()

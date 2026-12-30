@@ -116,3 +116,5 @@ Belum dites in-game; kalau ada error, kirim log console-nya.
 - Potato CPU: throttle animasi creature lain, tabrakan lokal
   mereka mati, nameplate mati, FOV 60, streaming 300/200,
   Lighting Compatibility.
+- FIX: CanCollide/CanTouch creature lain tidak lagi dimatikan
+  (memutus deteksi gigitan, damage tidak masuk).
