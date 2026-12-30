@@ -100,3 +100,4 @@ Belum dites in-game; kalau ada error, kirim log console-nya.
   sweep seluruh dunia. Hanya FX, post effect, shadow creature
   lain, kualitas render 1, terrain decoration off.
   DescendantAdded disaring ClassName sebelum antre.
+- Auto Eat/Drink/Mud: remote saja tanpa teleport kilat.

@@ -2696,49 +2696,12 @@ local function nearestFolderEntry(path, filter)
 	end
 	return best, bestD
 end
--- Eat/drink/mud: server cek jarak, kunjungan teleport kilat
-local visiting = false
+-- Eat/drink/mud: remote saja, TANPA teleport. Fire ke target
+-- terdekat yang ter-stream dari posisi mana pun.
 local function visitResource(entry, dist, remoteName, label)
 	if not entry then return end
-	if dist and dist <= 40 then
-		fire(remoteName, entry)
-		logUi(label .. " (" .. math.floor(dist) .. " studs)")
-		return
-	end
-	if visiting then return end
-	local root = getRoot()
-	local target = posOf(entry)
-	if not root or not target then return end
-	visiting = true
-	task.spawn(function()
-		-- pcall + reset flag selalu: error di tengah (respawn/mati)
-		-- tidak boleh mematikan Auto Eat/Drink/Mud selamanya.
-		local home = root.CFrame
-		local ok, err = pcall(function()
-			AC.grace()
-			root.CFrame = CFrame.new(target + Vector3.new(0, 4, 0))
-				* (home - home.Position)
-			root.AssemblyLinearVelocity = Vector3.zero
-			task.wait(0.3)
-			fire(remoteName, entry)
-			task.wait(0.15)
-		end)
-		-- Pulang hanya kalau root masih karakter yang sama
-		if root.Parent and getRoot() == root then
-			AC.grace()
-			pcall(function()
-				root.CFrame = home
-				root.AssemblyLinearVelocity = Vector3.zero
-			end)
-		end
-		visiting = false
-		if ok then
-			logUi(label .. " visit kilat ("
-				.. math.floor(dist or 0) .. " studs)")
-		else
-			log("Loop", label .. " visit error: " .. tostring(err))
-		end
-	end)
+	fire(remoteName, entry)
+	logUi(label .. " remote (" .. math.floor(dist or 0) .. " studs)")
 end
 -- Nilai slot aktif + appetite, buat skip kunjungan saat kenyang/penuh
 local function slotStat(name)
@@ -2860,17 +2823,17 @@ pMain:AddToggle({ Name = "Unlimited Laydown (tanpa animasi)",
 	end })
 LayStatusObj = pMain:AddLabel("Laydown: off")
 
-pMain:AddToggle({ Name = "Auto Eat (di mana pun)",
+pMain:AddToggle({ Name = "Auto Eat (remote, tanpa teleport)",
 	Flag = "autoEatRemote",
 	Callback = function(v) S.autoEatRemote = v end })
 pMain:AddToggle({ Name = "Auto Eat hanya buff Satiated",
 	Description = "Cuma makanan Satiated (daging pemain mati dll), bukan carcass spawn",
 	Flag = "eatSatiatedOnly", Default = true,
 	Callback = function(v) S.eatSatiatedOnly = v end })
-pMain:AddToggle({ Name = "Auto Drink (di mana pun)",
+pMain:AddToggle({ Name = "Auto Drink (remote, tanpa teleport)",
 	Flag = "autoDrinkRemote",
 	Callback = function(v) S.autoDrinkRemote = v end })
-pMain:AddToggle({ Name = "Auto Mud (di mana pun)",
+pMain:AddToggle({ Name = "Auto Mud (remote, tanpa teleport)",
 	Description = "Roll mud otomatis, efek Muddy tanpa ke pile-nya",
 	Flag = "autoMud",
 	Callback = function(v) S.autoMud = v end })
