@@ -101,3 +101,5 @@ Belum dites in-game; kalau ada error, kirim log console-nya.
   lain, kualitas render 1, terrain decoration off.
   DescendantAdded disaring ClassName sebelum antre.
 - Auto Eat/Drink/Mud: remote saja tanpa teleport kilat.
+- Auto Eat/Drink/Mud dikembalikan ke teleport kilat
+  (remote saja terbukti ditolak server).
