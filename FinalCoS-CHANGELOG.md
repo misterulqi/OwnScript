@@ -118,3 +118,5 @@ Belum dites in-game; kalau ada error, kirim log console-nya.
   Lighting Compatibility.
 - FIX: CanCollide/CanTouch creature lain tidak lagi dimatikan
   (memutus deteksi gigitan, damage tidak masuk).
+- FIX: sub-toggle Potato dimatikan sekarang benar-benar
+  me-restore (refresh restore dulu baru terapkan ulang).

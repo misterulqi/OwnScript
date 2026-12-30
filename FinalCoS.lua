@@ -2393,17 +2393,14 @@ end
 -- ulang dengan kategori baru (kategori yang mati ikut pulih).
 local function potatoRefresh()
     if not S.potato then return end
-    potatoGen = potatoGen + 1
+    -- Restore dulu semuanya, baru terapkan ulang sesuai toggle
+    -- yang masih nyala. Tanpa restore, mematikan sub-toggle
+    -- (anim/nameplate/mute/lampu) tidak berpengaruh apa-apa:
+    -- yang sudah dimatikan tetap mati sampai master OFF.
+    potatoRestoreAll()
     table.clear(potatoCrowdDone)
-    -- Terapkan lagi setting global yang ikut ter-restore
-    potatoSave(Lighting, "GlobalShadows")
-    Lighting.GlobalShadows = false
-    potatoSave(Lighting, "FogEnd")
-    potatoSave(Lighting, "FogStart")
-    Lighting.FogStart = S.potatoFog * 0.5
-    Lighting.FogEnd = S.potatoFog
-    task.spawn(potatoSweep)
-    if S.potatoCrowd then task.spawn(potatoCrowdSweep) end
+    table.clear(S.potatoAnimDone)
+    setPotato(true)
 end
 
 local pCombat = TAB.Combat:AddSection("Hitbox Attack", true)
@@ -2469,7 +2466,9 @@ pPotato:AddToggle({ Name = "Streaming radius pendek",
     Description = "Dunia jauh tidak dimuat (450 stud), penghemat terbesar",
     Flag = "potatoStream", Default = true, Callback = function(v)
         S.potatoStream = v
-        if S.potato then setPotato(true) end
+        -- Lewat refresh supaya radius ikut direstore saat OFF,
+        -- bukan cuma diterapkan saat ON.
+        potatoRefresh()
     end })
 pPotato:AddToggle({ Name = "Sembunyikan creature jauh",
     Flag = "potatoHideFar", Default = true, Callback = function(v)
