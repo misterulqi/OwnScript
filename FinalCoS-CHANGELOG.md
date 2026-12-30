@@ -76,3 +76,11 @@ Belum dites in-game; kalau ada error, kirim log console-nya.
 - Status SonicWings/HideInfo/HideScent dibuang (tanpa efek).
 - Kill Aura radius maks 40; Ability no-cooldown dilabeli client.
 - Tombol tempat bisa di-refresh setelah streaming wilayah baru.
+
+## Ekonomi/token dihapus, Lay bebas gerak
+- Section Ekonomi & Token (convert shooms + tombol pakai token)
+  dihapus seluruhnya.
+- Unlimited Laydown gaya Aggro: Laying tetap false (bebas
+  bergerak, tanpa animasi), _updateSitLayData dinetralkan di
+  karakter, server tetap dikirimi Lay(true) + Resting dan
+  di-reassert tiap 3 detik.

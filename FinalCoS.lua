@@ -2534,47 +2534,69 @@ local function restingActive()
 	end
 	return false
 end
+-- Seperti Aggro: yang dikirim ke server cuma state-nya, animasi
+-- dan kunci gerakan di client dimatikan. char.Laying tetap false
+-- (bebas bergerak, tidak ada animasi tiduran), tapi
+-- _updateSitLayData game dinetralkan di karakter ini supaya tidak
+-- membatalkan Lay(true) yang kita kirim ke server.
+S.layLockedChar = nil
 local function layActivate()
 	local char = ownCharacter()
 	if char then
-		char.Laying = true
-		char._lastLay = tick() - 10
+		if char ~= S.layLockedChar then
+			S.layLockedChar = char
+			char._updateSitLayData = function() end
+		end
+		char.Laying = false
 		pcall(function() char:SetControlLock(0) end)
-		pcall(function() char.Actions:SetState("Lay", true) end)
+		pcall(function()
+			local track = char.AnimationTracks
+				and char.AnimationTracks["Lay"]
+			if track then track:Stop(0) end
+		end)
 		pcall(function() char.CharacterData:Set("Lay", true) end)
 	end
 	fire("Lay", true)
 	fire("StateAilment", "Resting")
 end
-local layFailCount, layNextTryAt = 0, 0
+local layFailCount, layNextTryAt, layAssertAt = 0, 0, 0
 startLoop(1, function()
 	local resting = restingActive()
-	if S.laydown and not resting and os.clock() >= layNextTryAt then
-		layActivate()
-		layFailCount = layFailCount + 1
-		-- Backoff: kalau server terus menolak, jangan spam tiap detik
-		layNextTryAt = os.clock() + math.min(1 + layFailCount, 10)
-	elseif resting then
-		layFailCount = 0
+	if S.laydown then
+		if not resting and os.clock() >= layNextTryAt then
+			layActivate()
+			layFailCount = layFailCount + 1
+			-- Backoff: kalau server terus menolak, jangan spam
+			layNextTryAt = os.clock() + math.min(1 + layFailCount, 10)
+			layAssertAt = os.clock() + 3
+		elseif resting and os.clock() >= layAssertAt then
+			-- Re-assert berkala: server bisa membatalkan Lay saat
+			-- karakter bergerak jauh/terbang/renang.
+			layActivate()
+			layAssertAt = os.clock() + 3
+		end
 	end
+	if resting then layFailCount = 0 end
 	if LayStatusObj then
 		pcall(function()
 			LayStatusObj:Set(resting
-				and "Laydown: ON (server anggap tiduran)"
+				and "Laydown: ON (server anggap tiduran, bebas gerak)"
 				or "Laydown: off")
 		end)
 	end
 end)
 local function layRelease()
 	fire("Lay", false)
-	local char = ownCharacter()
+	local char = S.layLockedChar or ownCharacter()
 	if char then
 		pcall(function()
+			char._updateSitLayData = nil
 			char.Laying = false
 			char.CharacterData:Set("Lay", false)
 			char:SetControlLock(0)
 		end)
 	end
+	S.layLockedChar = nil
 	layFailCount = 0
 end
 
@@ -2752,7 +2774,7 @@ startLoop(1.6, function()
 	end
 end)
 
-pMain:AddToggle({ Name = "Unlimited Laydown",
+pMain:AddToggle({ Name = "Unlimited Laydown (tanpa animasi)",
 	Flag = "laydown", Callback = function(v)
 		S.laydown = v
 		if v then layActivate() else layRelease() end
@@ -3529,70 +3551,6 @@ pSpawn:AddButton({ Name = "Store creature aktif", ButtonText = "Store",
 			logUi("store: tidak ada slot aktif")
 		end
 	end })
-
--- Ekonomi: convert shooms + pakai token.
--- Jalur asli game: UseTokenRemote(namaToken, namaSlot) per token
--- (InventoryGui). BulkUseTokenRemote hanya untuk token skip
--- battlepass, jadi tidak dipakai di sini.
-local pEko = TAB.Farm:AddSection("Ekonomi & Token", true)
-pEko:AddSlider({ Name = "Jumlah convert Shooms", Min = 10, Max = 10000,
-	Default = 100, Step = 10, Flag = "convertAmount",
-	Callback = function(v) S.convertAmount = math.floor(v) end })
-pEko:AddButton({ Name = "Convert Shooms", ButtonText = "Convert",
-	Callback = function()
-		local remote = getRemote("ConvertShoomsRemote")
-		if remote then
-			task.spawn(function()
-				local ok, res = pcall(function()
-					return remote:InvokeServer(S.convertAmount)
-				end)
-				logUi("convert " .. S.convertAmount .. " shooms: "
-					.. tostring(ok and res or res))
-			end)
-		end
-	end })
-pEko:AddSlider({ Name = "Jumlah token dipakai", Min = 1, Max = 50,
-	Default = 1, Step = 1, Flag = "tokenAmount",
-	Callback = function(v) S.tokenAmount = math.floor(v) end })
-local TOKEN_LIST = {
-	"FullGrowToken", "PartialGrowToken", "CreatureReviveToken",
-	"ChangeCreatureColorsToken", "RandomStoredCreatureToken",
-	"FreeSpinToken", "GlimmerChanceToken", "GlimmerForceToken",
-	"ExplorerGachaToken", "MasterGachaToken", "SessionGachaToken",
-	"CreatureSlotToken", "FullMissionUnlockToken",
-	"PartialMissionUnlockToken",
-}
-for _, tokenName in ipairs(TOKEN_LIST) do
-	pEko:AddButton({ Name = "Pakai " .. tokenName, ButtonText = "Use",
-		Callback = function()
-			local remote = getRemote("UseTokenRemote")
-			if not remote then return end
-			task.spawn(function()
-				local settings = LP:FindFirstChild("Settings")
-				local slotValue = settings
-					and settings:FindFirstChild("Slot")
-				local slot = slotValue and slotValue.Value
-				local slotName = slot and slot.Name or nil
-				local used = 0
-				for _ = 1, S.tokenAmount do
-					local ok, res = pcall(function()
-						return remote:InvokeServer(tokenName, slotName)
-					end)
-					if ok and res == true then
-						used = used + 1
-					else
-						logUi("token " .. tokenName .. " berhenti: "
-							.. tostring(ok and res or res))
-						break
-					end
-					task.wait(0.3)
-				end
-				logUi("token " .. tokenName .. " terpakai x" .. used)
-			end)
-		end })
-end
-pEko:AddLabel("Token yang tidak kamu punya akan ditolak server. "
-	.. "Cek stok di inventory dulu sebelum pakai banyak.")
 
 -- Auto token spawn: server mengirim SpawnTokenRemote {nama, posisi},
 -- pickup = GetSpawnedTokenRemote:InvokeServer() tanpa argumen.
