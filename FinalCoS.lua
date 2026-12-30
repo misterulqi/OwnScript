@@ -1470,6 +1470,11 @@ function Section:AddSlider(o)
 		if o.Callback then o.Callback(v) end
 		return v
 	end
+	local inputObj = nil
+	local function fmtNum(v)
+		if v == math.floor(v) then return tostring(math.floor(v)) end
+		return string.format("%.2f", v):gsub("0+$", ""):gsub("%.$", "")
+	end
 	if self._tab then
 		local ok, res = pcall(function()
 			return self._tab:AddSlider({
@@ -1477,10 +1482,48 @@ function Section:AddSlider(o)
 				Description = o.Description,
 				Min = o.Min or 0, Max = o.Max or 100, Step = step,
 				Default = default,
-				Callback = function(v) apply(v) end,
+				Callback = function(v)
+					local applied = apply(v)
+					if inputObj then
+						pcall(function()
+							inputObj:Set(fmtNum(applied))
+						end)
+					end
+				end,
 			})
 		end)
 		if ok then obj = res end
+		-- Opsi input angka di bawah setiap slider
+		local okIn, resIn = pcall(function()
+			return self._tab:AddInput({
+				Name = "Input: " .. (o.Name or "Slider"),
+				Description = "Ketik angka "
+					.. fmtNum(o.Min or 0) .. "-"
+					.. fmtNum(o.Max or 100) .. " lalu Enter",
+				Default = fmtNum(default),
+				Placeholder = fmtNum(default),
+				Callback = function(text)
+					local v = tonumber(text)
+					if not v then
+						if inputObj then
+							pcall(function()
+								inputObj:Set(fmtNum(
+									Library.Flags[o.Flag]
+									or default))
+							end)
+						end
+						return
+					end
+					v = math.clamp(v, o.Min or 0, o.Max or 100)
+					if obj and obj.Set then
+						pcall(function() obj:Set(v) end)
+					else
+						apply(v)
+					end
+				end,
+			})
+		end)
+		if okIn then inputObj = resIn end
 	end
 	registerFlag(o.Flag, default, function(v)
 		if type(v) == "number" then
@@ -1776,7 +1819,8 @@ function Library:CreateWindow(opts)
 					inst.Active = false
 					local overlay = Instance.new("TextButton")
 					overlay.Name = "UlqiCloseOverlay"
-					overlay.Size = inst.Size
+					-- Area sentuh diperbesar biar gampang di-tap
+					overlay.Size = UDim2.fromOffset(48, 48)
 					overlay.AnchorPoint = inst.AnchorPoint
 					overlay.Position = inst.Position
 					overlay.BackgroundTransparency = 1
@@ -2017,45 +2061,47 @@ local function potatoSave(inst, prop)
         if ok then entry[prop] = v end
     end
 end
+-- Potato lite: JANGAN ganti material semua part dunia, itu
+-- menghancurkan batching render dan malah menurunkan FPS.
+-- Yang dimatikan hanya FX (partikel/trail/beam) + post effect,
+-- dicek lewat ClassName (murah) bukan rantai IsA.
+S.potatoFxClasses = {
+    ParticleEmitter = true, Trail = true, Beam = true,
+    Smoke = true, Fire = true, Sparkles = true,
+}
 local function potatoApply(inst)
-    if inst:IsA("ParticleEmitter") or inst:IsA("Trail")
-        or inst:IsA("Beam") or inst:IsA("Smoke") or inst:IsA("Fire")
-        or inst:IsA("Sparkles") then
-        if S.potatoFx then
-            potatoSave(inst, "Enabled")
-            inst.Enabled = false
-        end
-    elseif inst:IsA("BasePart") then
-        if S.potatoMat then
-            potatoSave(inst, "Material")
-            potatoSave(inst, "Reflectance")
-            potatoSave(inst, "CastShadow")
-            inst.Material = Enum.Material.SmoothPlastic
-            inst.Reflectance = 0
-            inst.CastShadow = false
-        end
-    elseif inst:IsA("Decal") or inst:IsA("Texture") then
-        if S.potatoTex then
-            potatoSave(inst, "Transparency")
-            inst.Transparency = 1
-        end
-    elseif inst:IsA("PostEffect") then
+    if S.potatoFx and S.potatoFxClasses[inst.ClassName] then
         potatoSave(inst, "Enabled")
         inst.Enabled = false
+    elseif S.potatoTex and (inst.ClassName == "Decal"
+        or inst.ClassName == "Texture") then
+        potatoSave(inst, "Transparency")
+        inst.Transparency = 1
     end
 end
 local function potatoSweep()
+    -- Sweep terbatas: post effect Lighting + FX di folder yang
+    -- relevan saja, bukan seluruh dunia (GetDescendants dunia
+    -- streaming = puluhan ribu instance, sumber FPS drop).
     local gen = potatoGen
-    local n = 0
-    for _, inst in ipairs(WS:GetDescendants()) do
-        if gen ~= potatoGen or not S.potato then return end
-        potatoApply(inst)
-        n = n + 1
-        if n % 4000 == 0 then task.wait() end -- anti freeze
-    end
     for _, inst in ipairs(Lighting:GetDescendants()) do
-        if gen ~= potatoGen or not S.potato then return end
-        potatoApply(inst)
+        if inst:IsA("PostEffect") then
+            potatoSave(inst, "Enabled")
+            inst.Enabled = false
+        end
+    end
+    local n = 0
+    for _, folderName in ipairs({ "Characters", "Interactions",
+        "Event" }) do
+        local folder = WS:FindFirstChild(folderName)
+        if folder then
+            for _, inst in ipairs(folder:GetDescendants()) do
+                if gen ~= potatoGen or not S.potato then return end
+                potatoApply(inst)
+                n = n + 1
+                if n % 2000 == 0 then task.wait() end
+            end
+        end
     end
 end
 local function potatoRestoreAll()
@@ -2081,33 +2127,30 @@ local function potatoCrowdSweep()
             and not potatoCrowdDone[model] then
             potatoCrowdDone[model] = true
             for _, inst in ipairs(model:GetDescendants()) do
-                if inst:IsA("BasePart") then
-                    local inAccessory = inst:FindFirstAncestorOfClass("Accessory")
-                    potatoSave(inst, "Material")
-                    potatoSave(inst, "Reflectance")
+                if S.potatoFxClasses[inst.ClassName] then
+                    potatoSave(inst, "Enabled")
+                    inst.Enabled = false
+                elseif inst.ClassName == "Decal"
+                    or inst.ClassName == "Texture"
+                    or inst.ClassName == "SurfaceAppearance" then
+                    potatoSave(inst, "Transparency")
+                    pcall(function() inst.Transparency = 1 end)
+                elseif inst:IsA("BasePart") then
+                    -- Shadow saja yang dimatikan; material tidak
+                    -- disentuh supaya batching render tetap utuh.
                     potatoSave(inst, "CastShadow")
-                    inst.Material = Enum.Material.SmoothPlastic
-                    inst.Reflectance = 0
                     inst.CastShadow = false
-                    if inAccessory then
+                    if S.potatoMat and inst:FindFirstAncestorOfClass(
+                        "Accessory") then
                         potatoSave(inst, "Transparency")
                         inst.Transparency = 1
                     end
-                elseif inst:IsA("ParticleEmitter") or inst:IsA("Trail")
-                    or inst:IsA("Beam") or inst:IsA("Smoke")
-                    or inst:IsA("Fire") or inst:IsA("Sparkles") then
-                    potatoSave(inst, "Enabled")
-                    inst.Enabled = false
-                elseif inst:IsA("Decal") or inst:IsA("Texture")
-                    or inst:IsA("SurfaceAppearance") then
-                    potatoSave(inst, "Transparency")
-                    pcall(function() inst.Transparency = 1 end)
                 end
             end
         end
     end
 end
-startLoop(2, function()
+startLoop(5, function()
     if S.potato and S.potatoCrowd then potatoCrowdSweep() end
 end)
 
@@ -2144,6 +2187,13 @@ local function setPotato(on)
         local queue, queued = {}, false
         potatoConn = WS.DescendantAdded:Connect(function(inst)
             if not S.potato then return end
+            -- Saring murah: streaming memicu ribuan event, yang
+            -- bukan FX/decal langsung dibuang tanpa antre.
+            local cn = inst.ClassName
+            if not (S.potatoFxClasses[cn] or cn == "Decal"
+                or cn == "Texture") then
+                return
+            end
             queue[#queue + 1] = inst
             if queued then return end
             queued = true
@@ -2179,7 +2229,6 @@ end
 local function potatoRefresh()
     if not S.potato then return end
     potatoGen = potatoGen + 1
-    potatoRestoreAll()
     table.clear(potatoCrowdDone)
     -- Terapkan lagi setting global yang ikut ter-restore
     potatoSave(Lighting, "GlobalShadows")
@@ -2221,7 +2270,7 @@ pPotato:AddToggle({ Name = "Matikan partikel/trail/beam", Flag = "potatoFx",
         S.potatoFx = v
         potatoRefresh()
     end })
-pPotato:AddToggle({ Name = "Material polos + no shadow", Flag = "potatoMat",
+pPotato:AddToggle({ Name = "Sembunyikan aksesoris creature lain", Flag = "potatoMat",
     Default = true, Callback = function(v)
         S.potatoMat = v
         potatoRefresh()
@@ -3828,6 +3877,8 @@ pEsp2:AddToggle({ Name = "Currency ESP", Flag = "espCurrency",
 ----------------------------------------------------------------
 local function unload()
 	RUNNING = false
+	-- Panel hilang seketika; restore berat jalan sesudahnya
+	pcall(function() Window:Destroy() end)
 	S.tpToken = S.tpToken + 1
 	aggroToken = aggroToken + 1
 

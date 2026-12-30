@@ -89,3 +89,14 @@ Belum dites in-game; kalau ada error, kirim log console-nya.
 - Laydown: aktivasi sambil bergerak via rem sesaat otomatis
   (kecepatan disimpan, dinolkan 0,25-1 detik, Lay dikirim,
   kecepatan dikembalikan). Tidak perlu diam manual.
+
+## Slider+input, close cepat, Potato lite
+- Setiap slider sekarang punya input angka di bawahnya, sinkron
+  dua arah, di-clamp ke min-max slider.
+- Area sentuh tombol X diperbesar 48px; unload menghancurkan
+  panel duluan sebelum restore berat.
+- Potato ditulis ulang: tidak lagi ganti material semua part
+  dunia (menghancurkan batching, penyebab FPS drop) dan tidak
+  sweep seluruh dunia. Hanya FX, post effect, shadow creature
+  lain, kualitas render 1, terrain decoration off.
+  DescendantAdded disaring ClassName sebelum antre.
