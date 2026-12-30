@@ -86,3 +86,6 @@ Belum dites in-game; kalau ada error, kirim log console-nya.
   di-reassert tiap 3 detik.
 - Laydown: aktivasi otomatis menunggu karakter diam dulu
   (kecepatan < 5), re-assert hanya saat diam lagi.
+- Laydown: aktivasi sambil bergerak via rem sesaat otomatis
+  (kecepatan disimpan, dinolkan 0,25-1 detik, Lay dikirim,
+  kecepatan dikembalikan). Tidak perlu diam manual.

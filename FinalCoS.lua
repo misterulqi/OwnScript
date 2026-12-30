@@ -2560,31 +2560,45 @@ local function layActivate()
 	fire("StateAilment", "Resting")
 end
 local layFailCount, layNextTryAt, layAssertAt = 0, 0, 0
-local function layStill()
-	-- Aktivasi Lay hanya diterima server saat karakter diam;
-	-- sesudah aktif, bergerak bebas tidak membatalkannya.
-	local root = getRoot()
-	if not root then return false end
-	return root.AssemblyLinearVelocity.Magnitude < 5
+-- Server hanya menerima Lay(true) saat karakter diam. Supaya
+-- aktivasi bisa sambil bergerak: rem sesaat otomatis. Kecepatan
+-- disimpan, dinolkan sebentar, Lay dikirim, kecepatan
+-- dikembalikan. Sesudah aktif, bergerak bebas tidak
+-- membatalkannya. Kalau gagal, rem berikutnya lebih lama.
+S.layActivating = false
+local function layActivateMoving()
+	if S.layActivating then return end
+	S.layActivating = true
+	task.spawn(function()
+		local root = getRoot()
+		local freeze = math.min(0.25 + layFailCount * 0.25, 1)
+		local savedVel
+		if root and root.AssemblyLinearVelocity.Magnitude >= 5 then
+			savedVel = root.AssemblyLinearVelocity
+			root.AssemblyLinearVelocity = Vector3.zero
+			task.wait(freeze)
+		end
+		if S.laydown then layActivate() end
+		if savedVel and root and root.Parent
+			and getRoot() == root then
+			root.AssemblyLinearVelocity = savedVel
+		end
+		S.layActivating = false
+	end)
 end
 startLoop(0.5, function()
 	local resting = restingActive()
-	local waitingStill = false
 	if S.laydown then
-		if not resting then
-			if not layStill() then
-				waitingStill = true
-			elseif os.clock() >= layNextTryAt then
-				layActivate()
-				layFailCount = layFailCount + 1
-				-- Backoff: kalau server terus menolak, jangan spam
-				layNextTryAt = os.clock()
-					+ math.min(1 + layFailCount, 10)
-				layAssertAt = os.clock() + 3
-			end
-		elseif os.clock() >= layAssertAt and layStill() then
-			-- Re-assert hanya saat diam lagi, supaya tidak
-			-- mengganggu state yang sudah aktif saat bergerak.
+		if not resting and os.clock() >= layNextTryAt then
+			layActivateMoving()
+			layFailCount = layFailCount + 1
+			-- Backoff: kalau server terus menolak, jangan spam
+			layNextTryAt = os.clock()
+				+ math.min(1 + layFailCount, 10)
+			layAssertAt = os.clock() + 3
+		elseif resting and os.clock() >= layAssertAt then
+			-- Re-assert berkala tanpa rem: state sudah aktif,
+			-- ini cuma menjaga server tidak membatalkannya.
 			layActivate()
 			layAssertAt = os.clock() + 3
 		end
@@ -2594,8 +2608,8 @@ startLoop(0.5, function()
 		pcall(function()
 			LayStatusObj:Set(resting
 				and "Laydown: ON (server anggap tiduran, bebas gerak)"
-				or waitingStill
-					and "Laydown: menunggu diam untuk aktivasi..."
+				or S.laydown
+					and "Laydown: mengaktifkan (rem sesaat otomatis)..."
 					or "Laydown: off")
 		end)
 	end
