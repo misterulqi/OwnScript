@@ -655,6 +655,48 @@ local function instantLobby()
 	return false
 end
 
+-- Tombol pintu (Return) di HUD: overlay tak terlihat di atasnya
+-- supaya pencet pintu langsung Instant Lobby, tanpa timer 10
+-- detik dan tanpa pesan "Menuing interrupted".
+S.doorInstant = true
+S.doorOverlays = {}
+local function hookDoorButton(btn)
+	if not (btn:IsA("GuiButton") and btn.Name == "Return") then
+		return
+	end
+	if not btn:FindFirstAncestor("HUDGui") then return end
+	if btn:FindFirstChild("UlqiDoorOverlay") then return end
+	local overlay = Instance.new("TextButton")
+	overlay.Name = "UlqiDoorOverlay"
+	overlay.Size = UDim2.fromScale(1, 1)
+	overlay.BackgroundTransparency = 1
+	overlay.Text = ""
+	overlay.AutoButtonColor = false
+	overlay.ZIndex = 999
+	overlay.Active = true
+	overlay.Visible = S.doorInstant
+	overlay.Parent = btn
+	overlay.MouseButton1Click:Connect(function()
+		if S.doorInstant then instantLobby() end
+	end)
+	S.doorOverlays[#S.doorOverlays + 1] = overlay
+end
+S.applyDoorInstant = function()
+	for _, overlay in ipairs(S.doorOverlays) do
+		if overlay.Parent then
+			overlay.Visible = S.doorInstant
+		end
+	end
+end
+task.spawn(function()
+	local pg = LP:WaitForChild("PlayerGui", 30)
+	if not pg then return end
+	for _, inst in ipairs(pg:GetDescendants()) do
+		hookDoorButton(inst)
+	end
+	conn(pg.DescendantAdded:Connect(hookDoorButton))
+end)
+
 
 -- Tween = natural flight, flying species only.
 -- Uses the game's own Fly(true) so wings flap and flight physics/
@@ -1907,6 +1949,13 @@ pMain:AddToggle({ Name = "Auto Sheltered (no shelter needed)", Flag = "sheltered
 pMain:AddToggle({ Name = "Infinite Oxygen (underwater)", Flag = "oxygen",
 	Callback = function(v) CFG.Features.Oxygen = v logUi("oxygen " .. tostring(v)) end })
 pMain:AddButton({ Name = "Instant Lobby (no 10s wait)", ButtonText = "Lobby", Callback = instantLobby })
+pMain:AddToggle({ Name = "Tombol pintu = Instant Lobby",
+	Description = "Pencet tombol pintu di kanan layar langsung ke menu, tanpa nunggu 10 detik",
+	Flag = "doorInstant", Default = true,
+	Callback = function(v)
+		S.doorInstant = v
+		if S.applyDoorInstant then S.applyDoorInstant() end
+	end })
 pMain:AddToggle({ Name = "Auto Lobby HP rendah",
 	Description = "Otomatis ke lobby saat HP di bawah ambang",
 	Flag = "autoLobby",

@@ -104,3 +104,5 @@ Belum dites in-game; kalau ada error, kirim log console-nya.
 - Auto Eat/Drink/Mud dikembalikan ke teleport kilat
   (remote saja terbukti ditolak server).
 - Eat/Drink burst 3x per kunjungan teleport, loop 0,8 detik.
+- Tombol pintu HUD (Return) = Instant Lobby langsung,
+  toggle "Tombol pintu = Instant Lobby" default nyala.
