@@ -113,3 +113,6 @@ Belum dites in-game; kalau ada error, kirim log console-nya.
 - Streaming radius 450/300 (dunia jauh tidak dimuat).
 - Creature pemain lain di atas jarak slider disembunyikan.
 - Semua direstore saat Potato OFF.
+- Potato CPU: throttle animasi creature lain, tabrakan lokal
+  mereka mati, nameplate mati, FOV 60, streaming 300/200,
+  Lighting Compatibility.

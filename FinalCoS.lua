@@ -109,6 +109,7 @@ local S = {
 	potatoCrowd = true, potatoFog = 300,
 	potatoLights = true, potatoMute = true, potatoStream = true,
 	potatoHideFar = true, potatoHideDist = 250,
+	potatoAnim = true, potatoNameplate = true, potatoFov = 60,
 	tweenOn = true, tweenMode = "Auto",
 	biteSpeed = 1,
 	autoLobby = false, autoLobbyPct = 10,
@@ -2132,6 +2133,9 @@ local function potatoApply(inst)
         -- Lampu dinamis itu mahal di GPU mobile
         potatoSave(inst, "Enabled")
         inst.Enabled = false
+    elseif S.potatoNameplate and cn == "BillboardGui" then
+        potatoSave(inst, "Enabled")
+        inst.Enabled = false
     elseif S.potatoMute and cn == "Sound" then
         potatoSave(inst, "Volume")
         inst.Volume = 0
@@ -2215,6 +2219,33 @@ startLoop(5, function()
     if S.potato and S.potatoCrowd then potatoCrowdSweep() end
 end)
 S.potatoHidden = setmetatable({}, { __mode = "k" })
+S.potatoAnimDone = setmetatable({}, { __mode = "k" })
+startLoop(3, function()
+    if not (S.potato and S.potatoAnim) then return end
+    local chars = WS:FindFirstChild("Characters")
+    if not chars then return end
+    for _, model in ipairs(chars:GetChildren()) do
+        if model.Name == LP.Name or S.potatoAnimDone[model] then
+            continue
+        end
+        S.potatoAnimDone[model] = true
+        for _, inst in ipairs(model:GetDescendants()) do
+            if inst.ClassName == "Animator" then
+                -- Animasi creature lain dievaluasi jarang-jarang
+                pcall(function()
+                    potatoSave(inst, "EvaluationThrottled")
+                    inst.EvaluationThrottled = true
+                end)
+            elseif inst:IsA("BasePart") then
+                -- Fisika lokal: creature lain tidak perlu tabrakan
+                potatoSave(inst, "CanCollide")
+                potatoSave(inst, "CanTouch")
+                inst.CanCollide = false
+                inst.CanTouch = false
+            end
+        end
+    end
+end)
 startLoop(2, function()
     if not (S.potato and S.potatoHideFar) then return end
     local root = getRoot()
@@ -2286,9 +2317,18 @@ local function setPotato(on)
             potatoSave(WS, "StreamingTargetRadius")
             potatoSave(WS, "StreamingMinRadius")
             pcall(function()
-                WS.StreamingTargetRadius = 450
-                WS.StreamingMinRadius = 300
+                WS.StreamingTargetRadius = 300
+                WS.StreamingMinRadius = 200
             end)
+        end
+        pcall(function()
+            potatoSave(Lighting, "Technology")
+            Lighting.Technology = Enum.Technology.Compatibility
+        end)
+        local cam = WS.CurrentCamera
+        if cam then
+            potatoSave(cam, "FieldOfView")
+            cam.FieldOfView = S.potatoFov
         end
         local terrain = WS:FindFirstChildOfClass("Terrain")
         if terrain then
@@ -2310,6 +2350,7 @@ local function setPotato(on)
             local cn = inst.ClassName
             if not (S.potatoFxClasses[cn]
                 or S.potatoLightClasses[cn] or cn == "Sound"
+                or cn == "BillboardGui"
                 or cn == "Decal" or cn == "Texture") then
                 return
             end
@@ -2332,6 +2373,7 @@ local function setPotato(on)
     else
         if potatoConn then potatoConn:Disconnect() potatoConn = nil end
         table.clear(potatoCrowdDone)
+        table.clear(S.potatoAnimDone)
         for model in pairs(S.potatoHidden) do
             if model.Parent then
                 for _, inst in ipairs(model:GetDescendants()) do
@@ -2454,6 +2496,25 @@ pPotato:AddToggle({ Name = "Sembunyikan creature jauh",
 pPotato:AddSlider({ Name = "Jarak sembunyi creature (stud)",
     Min = 100, Max = 1000, Default = 250, Flag = "potatoHideDist",
     Callback = function(v) S.potatoHideDist = v end })
+pPotato:AddToggle({ Name = "Throttle animasi + fisika creature lain",
+    Description = "Hemat CPU: animasi jarang dievaluasi, tabrakan lokal mati",
+    Flag = "potatoAnim", Default = true, Callback = function(v)
+        S.potatoAnim = v
+        potatoRefresh()
+    end })
+pPotato:AddToggle({ Name = "Matikan nameplate dunia",
+    Flag = "potatoNameplate", Default = true, Callback = function(v)
+        S.potatoNameplate = v
+        potatoRefresh()
+    end })
+pPotato:AddSlider({ Name = "FOV kamera (kecil = ringan)",
+    Min = 40, Max = 90, Default = 60, Flag = "potatoFov",
+    Callback = function(v)
+        S.potatoFov = v
+        if S.potato and WS.CurrentCamera then
+            WS.CurrentCamera.FieldOfView = v
+        end
+    end })
 pPotato:AddSlider({ Name = "Jarak pandang / fog (stud)", Min = 100,
     Max = 2000, Default = 300, Flag = "potatoFog",
     Callback = function(v)
