@@ -1243,7 +1243,7 @@ task.spawn(function()
 	local frames, last = 0, os.clock()
 	RunService.RenderStepped:Connect(function() frames += 1 end)
 	while perfLabel do
-		task.wait(1 + math.random())
+		task.wait(1)
 		local now = os.clock()
 		local fps = math.floor(frames / (now - last) + 0.5)
 		frames, last = 0, now
