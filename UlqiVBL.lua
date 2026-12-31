@@ -612,23 +612,8 @@ task.spawn(function()
 						local arr = ctrl.SpinArray()
 						if arr and #arr > 0
 							and ctrl.SpinIndexIntValue.Value < #arr then
-							-- Hasil akhir sudah dikirim server sebelum animasi
-							-- selesai (sama seperti auto roll SAD: visual masih
-							-- muter, hasil asli sudah ketahuan). Skip hanya
-							-- kalau hasil akhir Godly ke atas.
-							local result = arr[#arr]
-							local rarity = rarityOf(entry.mode, result)
-							if rarity and rarity <= 1 then
-								if S.lastSkipResult ~= result then
-									S.lastSkipResult = result
-									if S.activityLog then
-										S.activityLog(("Spin dapat %s: %s, animasi di-skip")
-											:format(RARITY_NAMES[rarity] or "?", tostring(result)))
-									end
-								end
-								if ctrl.SpinTween then ctrl.SpinTween:Cancel() end
-								ctrl.SpinIndexIntValue.Value = #arr
-							end
+							if ctrl.SpinTween then ctrl.SpinTween:Cancel() end
+							ctrl.SpinIndexIntValue.Value = #arr
 						end
 					end
 				end)
