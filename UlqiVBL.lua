@@ -654,6 +654,7 @@ local function claimEverything()
 	local claimed = 0
 	local function count(name, fn)
 		if tryClaim(name, fn) then claimed += 1 end
+		task.wait(0.6)
 	end
 	count("Advent Key", function()
 		return Knit.GetService("AdventService"):ClaimKey():expect()
