@@ -1158,7 +1158,7 @@ task.spawn(function()
 	end
 end)
 
-local CodesTab = Window:AddTab({ Name = "Codes", Icon = "home" })
+local CodesTab = SpinTab
 CodesTab:AddSection("REDEEM CODE")
 local redeemLabel = CodesTab:AddLabel("Siap. Syarat level 15+.")
 local redeemLog = CodesTab:AddLabel("Log redeem akan muncul di sini.")
