@@ -553,7 +553,7 @@ local function redeemAll(label, logLabel)
 			print(("[Redeem] gagal %s -> %s"):format(code, tostring(ok and message or success)))
 			pushLog("FAIL " .. code .. " (" .. tostring(ok and message or success) .. ")")
 		end
-		task.wait(1)
+		task.wait(1 + math.random())
 	end
 	S.redeemRunning = false
 	local summary = ("Selesai: %d berhasil, %d gagal/sudah dipakai"):format(okCount, failCount)
@@ -1243,7 +1243,7 @@ task.spawn(function()
 	local frames, last = 0, os.clock()
 	RunService.RenderStepped:Connect(function() frames += 1 end)
 	while perfLabel do
-		task.wait(1)
+		task.wait(1 + math.random())
 		local now = os.clock()
 		local fps = math.floor(frames / (now - last) + 0.5)
 		frames, last = 0, now
