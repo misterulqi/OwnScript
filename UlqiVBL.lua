@@ -612,8 +612,13 @@ task.spawn(function()
 						local arr = ctrl.SpinArray()
 						if arr and #arr > 0
 							and ctrl.SpinIndexIntValue.Value < #arr then
+							if S.activityLog then
+								S.activityLog("Auto skip: " .. entry.mode
+									.. " hasil " .. tostring(arr[#arr]))
+							end
 							if ctrl.SpinTween then ctrl.SpinTween:Cancel() end
 							ctrl.SpinIndexIntValue.Value = #arr
+							ctrl.IsSpinning(false)
 						end
 					end
 				end)
@@ -1258,7 +1263,12 @@ SpinTab:AddToggle({
 	Name = "Auto Skip Spin",
 	Description = "Animasi roda spin langsung dilompat ke hasil, style + ability, biasa + lucky",
 	Default = S.autoSkipSpin,
-	Callback = function(v) S.autoSkipSpin = v end,
+	Callback = function(v)
+			S.autoSkipSpin = v
+			if S.activityLog then
+				S.activityLog("Auto Skip Spin " .. (v and "ON" or "OFF"))
+			end
+		end,
 })
 
 
