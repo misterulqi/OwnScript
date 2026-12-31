@@ -683,12 +683,6 @@ local function claimEverything()
 	end
 	return claimed
 end
-task.spawn(function()
-	while true do
-		task.wait(60)
-		if S.autoClaim then pcall(claimEverything) end
-	end
-end)
 
 -- ===== Config (Misc) =====
 local HttpService = game:GetService("HttpService")
@@ -1288,7 +1282,7 @@ SpinTab:AddToggle({
 SpinTab:AddSection("AUTO CLAIM")
 SpinTab:AddToggle({
 	Name = "Auto Claim",
-	Description = "Claim daily present, quest, level, advent tiap 60 detik",
+	Description = "Claim sekali saja saat dinyalakan",
 	Default = false,
 	Callback = function(v)
 		S.autoClaim = v
