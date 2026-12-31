@@ -547,7 +547,7 @@ local function redeemAll(label, logLabel)
 			okCount += 1
 			print(("[Redeem] BERHASIL %s -> %s"):format(code, tostring(message)))
 			pushLog("OK   " .. code)
-			activityLog("Redeem berhasil: " .. code)
+			if S.activityLog then S.activityLog("Redeem berhasil: " .. code) end
 		else
 			failCount += 1
 			print(("[Redeem] gagal %s -> %s"):format(code, tostring(ok and message or success)))
@@ -560,7 +560,7 @@ local function redeemAll(label, logLabel)
 	print("[Redeem] " .. summary)
 	if label then label:Set(summary) end
 	pushLog(summary)
-	activityLog("Redeem " .. summary)
+	if S.activityLog then S.activityLog("Redeem " .. summary) end
 end
 
 
