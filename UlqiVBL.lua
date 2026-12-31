@@ -213,7 +213,7 @@ end)
 -- Loop pendukung: penanda + kirim UpdateTilt berkala lewat Knit
 task.spawn(function()
 	while true do
-		task.wait(0.15)
+		task.wait(0.13 + math.random() * 0.06)
 		local corner = S.assist and assistTarget() or cornerTarget()
 		if corner then
 			S.target = corner
@@ -654,7 +654,7 @@ local function claimEverything()
 	local claimed = 0
 	local function count(name, fn)
 		if tryClaim(name, fn) then claimed += 1 end
-		task.wait(0.6)
+		task.wait(0.6 + math.random() * 0.6)
 	end
 	count("Advent Key", function()
 		return Knit.GetService("AdventService"):ClaimKey():expect()
