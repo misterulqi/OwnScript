@@ -1004,64 +1004,6 @@ task.spawn(function()
 	end
 end)
 
-local PerfTab = Window:AddTab({ Name = "Performance", Icon = "zap" })
-PerfTab:AddSection("FPS & MS")
-PerfTab:AddToggle({
-	Name = "FPS Booster",
-	Description = "Matikan bayangan, partikel, decal, efek; render paling ringan",
-	Default = S.fpsBoost,
-	Callback = function(v)
-		S.fpsBoost = v
-		applyFpsBoost(v)
-	end,
-})
-PerfTab:AddToggle({
-	Name = "MS Stabilizer",
-	Description = "Kunci frametime 60 FPS + ringankan beban, biar ms tidak naik-turun karena frame drop",
-	Default = S.msStabilizer,
-	Callback = function(v)
-		S.msStabilizer = v
-		applyMsStabilizer(v)
-	end,
-})
-local perfLabel = PerfTab:AddLabel("FPS: - | Ping: -")
-task.spawn(function()
-	local frames, last = 0, os.clock()
-	RunService.RenderStepped:Connect(function() frames += 1 end)
-	while perfLabel do
-		task.wait(1)
-		local now = os.clock()
-		local fps = math.floor(frames / (now - last) + 0.5)
-		frames, last = 0, now
-		local ping = "-"
-		pcall(function()
-			local stats = game:GetService("Stats")
-			ping = ("%.0f ms"):format(stats.Network.ServerStatsItem["Data Ping"]:GetValue())
-		end)
-		perfLabel:Set(("FPS: %d | Ping: %s"):format(fps, ping))
-	end
-end)
-
-local CodesTab = Window:AddTab({ Name = "Codes", Icon = "home" })
-CodesTab:AddSection("REDEEM CODE")
-local redeemLabel = CodesTab:AddLabel("Siap. Syarat level 15+.")
-local redeemLog = CodesTab:AddLabel("Log redeem akan muncul di sini.")
-CodesTab:AddButton({
-	Name = "Redeem Semua Kode",
-	Callback = function()
-		task.spawn(redeemAll, redeemLabel, redeemLog)
-	end,
-})
-
-local SpinTab = Window:AddTab({ Name = "Spin", Icon = "home" })
-SpinTab:AddSection("AUTO SKIP SPIN")
-SpinTab:AddToggle({
-	Name = "Auto Skip Spin",
-	Description = "Animasi roda spin langsung dilompat ke hasil, style + ability, biasa + lucky",
-	Default = S.autoSkipSpin,
-	Callback = function(v) S.autoSkipSpin = v end,
-})
-
 local MiscTab = Window:AddTab({ Name = "Misc", Icon = "home" })
 MiscTab:AddSection("CONFIG")
 local miscLabel = MiscTab:AddLabel("Config: " .. CONFIG_FILE)
@@ -1179,4 +1121,61 @@ MiscTab:AddButton({
 		end)
 	end,
 })
+MiscTab:AddSection("FPS & MS")
+MiscTab:AddToggle({
+	Name = "FPS Booster",
+	Description = "Matikan bayangan, partikel, decal, efek; render paling ringan",
+	Default = S.fpsBoost,
+	Callback = function(v)
+		S.fpsBoost = v
+		applyFpsBoost(v)
+	end,
+})
+MiscTab:AddToggle({
+	Name = "MS Stabilizer",
+	Description = "Kunci frametime 60 FPS + ringankan beban, biar ms tidak naik-turun karena frame drop",
+	Default = S.msStabilizer,
+	Callback = function(v)
+		S.msStabilizer = v
+		applyMsStabilizer(v)
+	end,
+})
+local perfLabel = MiscTab:AddLabel("FPS: - | Ping: -")
+task.spawn(function()
+	local frames, last = 0, os.clock()
+	RunService.RenderStepped:Connect(function() frames += 1 end)
+	while perfLabel do
+		task.wait(1)
+		local now = os.clock()
+		local fps = math.floor(frames / (now - last) + 0.5)
+		frames, last = 0, now
+		local ping = "-"
+		pcall(function()
+			local stats = game:GetService("Stats")
+			ping = ("%.0f ms"):format(stats.Network.ServerStatsItem["Data Ping"]:GetValue())
+		end)
+		perfLabel:Set(("FPS: %d | Ping: %s"):format(fps, ping))
+	end
+end)
+
+local CodesTab = Window:AddTab({ Name = "Codes", Icon = "home" })
+CodesTab:AddSection("REDEEM CODE")
+local redeemLabel = CodesTab:AddLabel("Siap. Syarat level 15+.")
+local redeemLog = CodesTab:AddLabel("Log redeem akan muncul di sini.")
+CodesTab:AddButton({
+	Name = "Redeem Semua Kode",
+	Callback = function()
+		task.spawn(redeemAll, redeemLabel, redeemLog)
+	end,
+})
+
+local SpinTab = Window:AddTab({ Name = "Spin", Icon = "home" })
+SpinTab:AddSection("AUTO SKIP SPIN")
+SpinTab:AddToggle({
+	Name = "Auto Skip Spin",
+	Description = "Animasi roda spin langsung dilompat ke hasil, style + ability, biasa + lucky",
+	Default = S.autoSkipSpin,
+	Callback = function(v) S.autoSkipSpin = v end,
+})
+
 print("[UlqiVBL] Panel siap: Auto Spike + Anti Too Low + Auto Tilt + Hitbox.")
