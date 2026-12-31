@@ -547,6 +547,7 @@ local function redeemAll(label, logLabel)
 			okCount += 1
 			print(("[Redeem] BERHASIL %s -> %s"):format(code, tostring(message)))
 			pushLog("OK   " .. code)
+			activityLog("Redeem berhasil: " .. code)
 		else
 			failCount += 1
 			print(("[Redeem] gagal %s -> %s"):format(code, tostring(ok and message or success)))
@@ -559,6 +560,7 @@ local function redeemAll(label, logLabel)
 	print("[Redeem] " .. summary)
 	if label then label:Set(summary) end
 	pushLog(summary)
+	activityLog("Redeem " .. summary)
 end
 
 
@@ -639,6 +641,21 @@ end)
 if S.autoLoadConfig then
 	loadConfig()
 end
+
+
+-- ===== Activity Log =====
+S.activityLines = S.activityLines or {}
+local function activityLog(message)
+	local line = ("[%s] %s"):format(os.date("%H:%M:%S"), message)
+	S.activityLines[#S.activityLines + 1] = line
+	if #S.activityLines > 60 then table.remove(S.activityLines, 1) end
+	if S.activityLabel then
+		local from = math.max(1, #S.activityLines - 13)
+		S.activityLabel:Set(table.concat(S.activityLines, "\n", from, #S.activityLines))
+	end
+	print("[UlqiVBL] " .. line)
+end
+S.activityLog = activityLog
 
 -- ===== Panel KochiUI =====
 local UI_URL = "https://raw.githubusercontent.com/kochidevv/KochiUI/refs/heads/main/KochiUI.lua"
@@ -1178,4 +1195,8 @@ SpinTab:AddToggle({
 	Callback = function(v) S.autoSkipSpin = v end,
 })
 
+
+MiscTab:AddSection("ACTIVITY LOG")
+S.activityLabel = MiscTab:AddLabel("Belum ada aktivitas.")
+activityLog("Ulqi VBL loaded")
 print("[UlqiVBL] Panel siap: Auto Spike + Anti Too Low + Auto Tilt + Hitbox.")
