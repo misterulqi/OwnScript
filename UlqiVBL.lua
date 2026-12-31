@@ -1158,6 +1158,7 @@ task.spawn(function()
 	end
 end)
 
+local SpinTab = Window:AddTab({ Name = "Spin", Icon = "home" })
 local CodesTab = SpinTab
 CodesTab:AddSection("REDEEM CODE")
 local redeemLabel = CodesTab:AddLabel("Siap. Syarat level 15+.")
@@ -1169,7 +1170,6 @@ CodesTab:AddButton({
 	end,
 })
 
-local SpinTab = Window:AddTab({ Name = "Spin", Icon = "home" })
 SpinTab:AddSection("AUTO SKIP SPIN")
 SpinTab:AddToggle({
 	Name = "Auto Skip Spin",
