@@ -600,6 +600,46 @@ task.spawn(function()
 	end
 end)
 
+
+-- ===== Config (Misc) =====
+local HttpService = game:GetService("HttpService")
+local CONFIG_FILE = "UlqiVBL_config.json"
+local AUTOLOAD_FILE = "UlqiVBL_autoload.txt"
+local CONFIG_KEYS = { "assist", "autoSpike", "spikeRange", "antiTooLow",
+	"margin", "enabled", "cornerMode", "showMarker", "hitboxMult",
+	"fpsBoost", "msStabilizer", "autoSkipSpin" }
+local function saveConfig()
+	local data = {}
+	for _, key in ipairs(CONFIG_KEYS) do data[key] = S[key] end
+	local ok, err = pcall(function()
+		writefile(CONFIG_FILE, HttpService:JSONEncode(data))
+	end)
+	print("[UlqiVBL] Save config:", ok and "berhasil" or err)
+	return ok
+end
+local function loadConfig()
+	local ok, data = pcall(function()
+		return HttpService:JSONDecode(readfile(CONFIG_FILE))
+	end)
+	if not ok or type(data) ~= "table" then return false end
+	for _, key in ipairs(CONFIG_KEYS) do
+		if data[key] ~= nil then S[key] = data[key] end
+	end
+	return true
+end
+local function deleteConfig()
+	local ok = pcall(function() delfile(CONFIG_FILE) end)
+	print("[UlqiVBL] Delete config:", ok)
+	return ok
+end
+S.autoLoadConfig = false
+pcall(function()
+	S.autoLoadConfig = isfile(AUTOLOAD_FILE) and readfile(AUTOLOAD_FILE) == "1"
+end)
+if S.autoLoadConfig then
+	loadConfig()
+end
+
 -- ===== Panel KochiUI =====
 local UI_URL = "https://raw.githubusercontent.com/kochidevv/KochiUI/refs/heads/main/KochiUI.lua"
 local okLoad, Library = pcall(function()
@@ -1020,5 +1060,123 @@ SpinTab:AddToggle({
 	Description = "Animasi roda spin langsung dilompat ke hasil, style + ability, biasa + lucky",
 	Default = S.autoSkipSpin,
 	Callback = function(v) S.autoSkipSpin = v end,
+})
+
+local MiscTab = Window:AddTab({ Name = "Misc", Icon = "home" })
+MiscTab:AddSection("CONFIG")
+local miscLabel = MiscTab:AddLabel("Config: " .. CONFIG_FILE)
+MiscTab:AddButton({
+	Name = "Save Config",
+	Callback = function()
+		miscLabel:Set(saveConfig() and "Config tersimpan." or "Save config gagal.")
+	end,
+})
+MiscTab:AddButton({
+	Name = "Load Config",
+	Callback = function()
+		miscLabel:Set(loadConfig() and "Config dimuat. Execute ulang biar toggle panel ikut berubah." or "Config tidak ketemu.")
+	end,
+})
+MiscTab:AddButton({
+	Name = "Delete Config",
+	Callback = function()
+		miscLabel:Set(deleteConfig() and "Config dihapus." or "Delete config gagal.")
+	end,
+})
+MiscTab:AddToggle({
+	Name = "Auto Load Config",
+	Description = "Config otomatis dimuat tiap script di-execute",
+	Default = S.autoLoadConfig,
+	Callback = function(v)
+		S.autoLoadConfig = v
+		pcall(function() writefile(AUTOLOAD_FILE, v and "1" or "0") end)
+	end,
+})
+MiscTab:AddSection("SCRIPT")
+MiscTab:AddButton({
+	Name = "Unload Script",
+	Callback = function()
+		-- Dialog konfirmasi Yes/No
+		local playerGui = LocalPlayer:WaitForChild("PlayerGui")
+		local screen = Instance.new("ScreenGui")
+		screen.Name = "UlqiVBLConfirm"
+		screen.ResetOnSpawn = false
+		screen.DisplayOrder = 1000000
+		screen.Parent = playerGui
+		local dim = Instance.new("TextButton")
+		dim.Size = UDim2.fromScale(1, 1)
+		dim.BackgroundColor3 = Color3.fromRGB(0, 0, 0)
+		dim.BackgroundTransparency = 0.45
+		dim.Text = ""
+		dim.AutoButtonColor = false
+		dim.Parent = screen
+		local box = Instance.new("Frame")
+		box.AnchorPoint = Vector2.new(0.5, 0.5)
+		box.Position = UDim2.fromScale(0.5, 0.5)
+		box.Size = UDim2.fromOffset(300, 150)
+		box.BackgroundColor3 = Color3.fromRGB(24, 26, 34)
+		box.BorderSizePixel = 0
+		box.Parent = dim
+		local corner = Instance.new("UICorner")
+		corner.CornerRadius = UDim.new(0, 14)
+		corner.Parent = box
+		local title = Instance.new("TextLabel")
+		title.Size = UDim2.new(1, -24, 0, 64)
+		title.Position = UDim2.fromOffset(12, 14)
+		title.BackgroundTransparency = 1
+		title.Font = Enum.Font.BuilderSansBold
+		title.TextSize = 18
+		title.TextColor3 = Color3.fromRGB(245, 248, 255)
+		title.TextWrapped = true
+		title.Text = "Apakah kamu yakin mau unload script?"
+		title.Parent = box
+		local function makeBtn(text, x, color, fn)
+			local b = Instance.new("TextButton")
+			b.Position = UDim2.fromOffset(x, 92)
+			b.Size = UDim2.fromOffset(128, 42)
+			b.BackgroundColor3 = color
+			b.Font = Enum.Font.BuilderSansBold
+			b.TextSize = 17
+			b.TextColor3 = Color3.fromRGB(255, 255, 255)
+			b.Text = text
+			b.Parent = box
+			local c = Instance.new("UICorner")
+			c.CornerRadius = UDim.new(0, 10)
+			c.Parent = b
+			b.MouseButton1Click:Connect(fn)
+		end
+		makeBtn("Yes", 16, Color3.fromRGB(235, 45, 55), function()
+			-- Matikan semua fitur + restore data yang diubah
+			S.assist = false
+			S.enabled = false
+			S.autoSpike = false
+			S.antiTooLow = false
+			S.autoSkipSpin = false
+			S.hitboxMult = 1
+			applyHitbox()
+			applyFpsBoost(false)
+			applyMsStabilizer(false)
+			if Handlers and Handlers.Values then
+				Handlers.Values.TiltDirection = Vector3.new(0, 1, 0)
+			end
+			pcall(function() BallService:UpdateTilt(Vector3.new(0, 1, 0)) end)
+			if S.wrapped and S.originalOnMove then
+				local ok, reg = pcall(function()
+					return require(ReplicatedFirst.Controllers.GameController
+						.Actions.Binding.Registry.DoMove)
+				end)
+				if ok and reg then reg.onMoveRequest = S.originalOnMove end
+				S.wrapped = false
+			end
+			if marker then marker:Destroy() end
+			screen:Destroy()
+			if Window.Destroy then pcall(function() Window:Destroy() end) end
+			if Window.Gui then pcall(function() Window.Gui:Destroy() end) end
+			print("[UlqiVBL] Unloaded, semua fitur mati dan data direstore.")
+		end)
+		makeBtn("No", 156, Color3.fromRGB(52, 58, 72), function()
+			screen:Destroy()
+		end)
+	end,
 })
 print("[UlqiVBL] Panel siap: Auto Spike + Anti Too Low + Auto Tilt + Hitbox.")
