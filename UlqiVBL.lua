@@ -918,7 +918,7 @@ local Window = Library:CreateWindow({
 })
 if Window.SetStatus then Window:SetStatus("ulqi @ slim") end
 
-local Tab = Window:AddTab({ Name = "Spike", Icon = "zap" })
+local Tab = Window:AddTab({ Name = "Main", Icon = "home" })
 Tab:AddSection("ASSIST")
 Tab:AddToggle({
 	Name = "Assist (Anti Out + Anti Too Low)",
