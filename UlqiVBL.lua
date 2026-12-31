@@ -526,10 +526,18 @@ local CODES = {
 	"FREE",
 }
 S.redeemRunning = false
-local function redeemAll(label)
+local function redeemAll(label, logLabel)
 	if S.redeemRunning then return end
 	S.redeemRunning = true
 	local okCount, failCount = 0, 0
+	local logLines = {}
+	local function pushLog(line)
+		logLines[#logLines + 1] = line
+		if logLabel then
+			local from = math.max(1, #logLines - 11)
+			logLabel:Set(table.concat(logLines, "\n", from, #logLines))
+		end
+	end
 	for i, code in ipairs(CODES) do
 		if label then label:Set(("Redeem %d/%d: %s"):format(i, #CODES, code)) end
 		local ok, success, message = pcall(function()
@@ -538,9 +546,11 @@ local function redeemAll(label)
 		if ok and success then
 			okCount += 1
 			print(("[Redeem] BERHASIL %s -> %s"):format(code, tostring(message)))
+			pushLog("OK   " .. code)
 		else
 			failCount += 1
 			print(("[Redeem] gagal %s -> %s"):format(code, tostring(ok and message or success)))
+			pushLog("FAIL " .. code .. " (" .. tostring(ok and message or success) .. ")")
 		end
 		task.wait(1)
 	end
@@ -548,6 +558,7 @@ local function redeemAll(label)
 	local summary = ("Selesai: %d berhasil, %d gagal/sudah dipakai"):format(okCount, failCount)
 	print("[Redeem] " .. summary)
 	if label then label:Set(summary) end
+	pushLog(summary)
 end
 
 
@@ -994,10 +1005,11 @@ end)
 local CodesTab = Window:AddTab({ Name = "Codes", Icon = "home" })
 CodesTab:AddSection("REDEEM CODE")
 local redeemLabel = CodesTab:AddLabel("Siap. Syarat level 15+.")
+local redeemLog = CodesTab:AddLabel("Log redeem akan muncul di sini.")
 CodesTab:AddButton({
 	Name = "Redeem Semua Kode",
 	Callback = function()
-		task.spawn(redeemAll, redeemLabel)
+		task.spawn(redeemAll, redeemLabel, redeemLog)
 	end,
 })
 
