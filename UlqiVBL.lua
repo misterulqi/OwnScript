@@ -564,6 +564,20 @@ local function redeemAll(label, logLabel)
 end
 
 
+-- ===== Rarity helper =====
+local RARITY_NAMES = { [-2] = "Evo", [-1] = "Ultra", [0] = "Secret",
+	[1] = "Godly", [2] = "Legendary", [3] = "Epic", [4] = "Rare",
+	[5] = "Common", [6] = "Coal" }
+local function rarityOf(mode, id)
+	local ok, data = pcall(function()
+		local folder = ReplicatedStorage.Content[mode]
+		local module = folder and folder:FindFirstChild(id)
+		return module and require(module)
+	end)
+	if ok and data and data.Rarity ~= nil then return data.Rarity end
+	return nil
+end
+
 -- ===== Auto Skip Spin =====
 -- Dari dump: StyleController.Spin/AbilityController.Spin memutar SpinTween
 -- pada SpinIndexIntValue sampai akhir SpinArray; tombol Skip resmi terkunci
@@ -578,22 +592,43 @@ task.spawn(function()
 		task.wait(0.1)
 		if S.autoSkipSpin then
 			if #controllers == 0 then
-				for _, name in ipairs({ "StyleController", "AbilityController" }) do
+				for _, entry in ipairs({
+					{ "StyleController", "Style" },
+					{ "AbilityController", "Ability" },
+				}) do
 					local ok, ctrl = pcall(function()
-						return Knit.GetController(name)
+						return Knit.GetController(entry[1])
 					end)
-					if ok and ctrl then controllers[#controllers + 1] = ctrl end
+					if ok and ctrl then
+						controllers[#controllers + 1] = { ctrl = ctrl, mode = entry[2] }
+					end
 				end
 			end
-			for _, ctrl in ipairs(controllers) do
+			for _, entry in ipairs(controllers) do
+				local ctrl = entry.ctrl
 				pcall(function()
 					if ctrl.IsSpinning and ctrl.IsSpinning()
 						and ctrl.SpinArray and ctrl.SpinIndexIntValue then
 						local arr = ctrl.SpinArray()
 						if arr and #arr > 0
 							and ctrl.SpinIndexIntValue.Value < #arr then
-							if ctrl.SpinTween then ctrl.SpinTween:Cancel() end
-							ctrl.SpinIndexIntValue.Value = #arr
+							-- Hasil akhir sudah dikirim server sebelum animasi
+							-- selesai (sama seperti auto roll SAD: visual masih
+							-- muter, hasil asli sudah ketahuan). Skip hanya
+							-- kalau hasil akhir Godly ke atas.
+							local result = arr[#arr]
+							local rarity = rarityOf(entry.mode, result)
+							if rarity and rarity <= 1 then
+								if S.lastSkipResult ~= result then
+									S.lastSkipResult = result
+									if S.activityLog then
+										S.activityLog(("Spin dapat %s: %s, animasi di-skip")
+											:format(RARITY_NAMES[rarity] or "?", tostring(result)))
+									end
+								end
+								if ctrl.SpinTween then ctrl.SpinTween:Cancel() end
+								ctrl.SpinIndexIntValue.Value = #arr
+							end
 						end
 					end
 				end)
@@ -603,58 +638,6 @@ task.spawn(function()
 end)
 
 
-
--- ===== Auto Spin Godly+ =====
-S.autoSpin = false
-S.autoSpinMode = "Style"
-S.autoSpinLucky = false
-S.autoSpinMax = 20
-local RARITY_NAMES = { [-2] = "Evo", [-1] = "Ultra", [0] = "Secret",
-	[1] = "Godly", [2] = "Legendary", [3] = "Epic", [4] = "Rare",
-	[5] = "Common", [6] = "Coal" }
-local function rarityOf(mode, id)
-	local ok, data = pcall(function()
-		local folder = ReplicatedStorage.Content[mode]
-		local module = folder and folder:FindFirstChild(id)
-		return module and require(module)
-	end)
-	if ok and data and data.Rarity ~= nil then return data.Rarity end
-	return nil
-end
-local function runAutoSpin(label)
-	local serviceName = S.autoSpinMode == "Ability" and "AbilityService" or "StyleService"
-	local service = Knit.GetService(serviceName)
-	local count = 0
-	while S.autoSpin and count < S.autoSpinMax do
-		count += 1
-		local ok, success, spinArray = service:Roll(S.autoSpinLucky):await()
-		if not ok or not success or not spinArray or #spinArray == 0 then
-			if label then label:Set("Auto spin berhenti: server menolak (spin habis?).") end
-			if S.activityLog then S.activityLog("Auto spin berhenti di spin ke-" .. count) end
-			break
-		end
-		local result = spinArray[#spinArray]
-		local rarity = rarityOf(S.autoSpinMode, result)
-		local rarityName = RARITY_NAMES[rarity] or "?"
-		if label then
-			label:Set(("Spin %d/%d: %s (%s)"):format(count, S.autoSpinMax, tostring(result), rarityName))
-		end
-		if S.activityLog then
-			S.activityLog(("Spin %d: %s (%s)"):format(count, tostring(result), rarityName))
-		end
-		if rarity and rarity <= 1 then
-			if label then
-				label:Set(("DAPAT %s: %s di spin ke-%d. Auto spin berhenti."):format(rarityName, tostring(result), count))
-			end
-			if S.activityLog then
-				S.activityLog(("Auto spin DAPAT %s %s, berhenti."):format(rarityName, tostring(result)))
-			end
-			break
-		end
-		task.wait(0.35)
-	end
-	S.autoSpin = false
-end
 
 -- ===== Config (Misc) =====
 local HttpService = game:GetService("HttpService")
@@ -1250,33 +1233,6 @@ SpinTab:AddToggle({
 
 
 
-SpinTab:AddSection("AUTO SPIN GODLY KE ATAS")
-local autoSpinLabel = SpinTab:AddLabel("Berhenti otomatis saat dapat Godly/Secret/Ultra/Evo.")
-SpinTab:AddDropdown({
-	Name = "Mode",
-	Options = { "Style", "Ability" },
-	Default = "Style",
-	Callback = function(v) S.autoSpinMode = v end,
-})
-SpinTab:AddToggle({
-	Name = "Pakai Lucky Spin",
-	Default = false,
-	Callback = function(v) S.autoSpinLucky = v end,
-})
-SpinTab:AddSlider({
-	Name = "Maksimal Spin",
-	Min = 1, Max = 100, Step = 1, Default = 20,
-	Callback = function(v) S.autoSpinMax = v end,
-})
-SpinTab:AddToggle({
-	Name = "Auto Spin",
-	Description = "Spin terus sampai Godly ke atas atau batas maksimal",
-	Default = false,
-	Callback = function(v)
-		S.autoSpin = v
-		if v then task.spawn(runAutoSpin, autoSpinLabel) end
-	end,
-})
 MiscTab:AddSection("ACTIVITY LOG")
 S.activityLabel = MiscTab:AddLabel("Belum ada aktivitas.")
 activityLog("Ulqi VBL loaded")
