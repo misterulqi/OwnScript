@@ -498,6 +498,7 @@ local CODES = {
 	"BYE_2026",             -- 5 Lucky Ability Spins
 	"HURRY_BEFORE_ITS_GONE",-- 67 Yen
 	"NEW_YEAR_SLOT",        -- 1 Style Slot (kedaluwarsa 14:00 WIB)
+	"DEMOCHI",              -- 1 Yen (dari Discord resmi 1 Jan)
 	"SPIN_INTO_2027",       -- 5 Lucky Style Spins
 	"OK_I_LIED",            -- 1 Lucky Style Spin
 	"OK_FINE_REAL_SPINS",   -- 25 Style Spins
