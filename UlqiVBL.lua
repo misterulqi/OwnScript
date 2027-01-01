@@ -1082,6 +1082,23 @@ Tab:AddInput({
 		end
 	end,
 })
+
+Tab:AddButton({
+	Name = "Hitbox -0.05",
+	Callback = function()
+		S.hitboxMult = math.clamp(math.floor((S.hitboxMult - 0.05) * 100 + 0.5) / 100, 1, 3)
+		applyHitbox()
+		if S.activityLog then S.activityLog("Hitbox: " .. S.hitboxMult .. "x") end
+	end,
+})
+Tab:AddButton({
+	Name = "Hitbox +0.05",
+	Callback = function()
+		S.hitboxMult = math.clamp(math.floor((S.hitboxMult + 0.05) * 100 + 0.5) / 100, 1, 3)
+		applyHitbox()
+		if S.activityLog then S.activityLog("Hitbox: " .. S.hitboxMult .. "x") end
+	end,
+})
 Tab:AddSlider({
 	Name = "Pengali Hitbox",
 	Description = "1 = normal. Mulai 1.5, kegedean bisa ditolak server",
