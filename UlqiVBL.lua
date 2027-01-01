@@ -1050,6 +1050,22 @@ Tab:AddToggle({
 	end,
 })
 Tab:AddSection("HITBOX")
+Tab:AddInput({
+	Name = "Pengali Hitbox Manual",
+	Description = "Ketik angka, contoh 1.25 atau 1.5, lalu Enter",
+	Default = tostring(S.hitboxMult),
+	Placeholder = "1.5",
+	Callback = function(v)
+		local n = tonumber(v)
+		if n then
+			S.hitboxMult = math.clamp(n, 1, 3)
+			applyHitbox()
+			if S.activityLog then
+				S.activityLog("Hitbox manual: " .. S.hitboxMult .. "x")
+			end
+		end
+	end,
+})
 Tab:AddSlider({
 	Name = "Pengali Hitbox",
 	Description = "1 = normal. Mulai 1.5, kegedean bisa ditolak server",
