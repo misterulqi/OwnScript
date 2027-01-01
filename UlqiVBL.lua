@@ -68,7 +68,8 @@ local function courtBounds()
 			end
 		end
 	end
-	if not netPart then
+	if not netPart and os.clock() - (S.netSearchAt or 0) > 5 then
+		S.netSearchAt = os.clock()
 		for _, inst in ipairs(workspace:GetDescendants()) do
 			if inst:IsA("BasePart") and inst.Name == "Net Part" then
 				netPart = inst
@@ -220,11 +221,18 @@ RunService:BindToRenderStep("UlqiVBLNoLean", Enum.RenderPriority.Last.Value, fun
 		local character = LocalPlayer.Character
 		if character and Handlers and Handlers.Values
 			and Handlers.Values.JumpDefaultC0 then
-			for _, inst in ipairs(character:GetDescendants()) do
-				if inst:IsA("Motor6D")
-					and (inst.Name == "RootJoint" or inst.Name == "Waist") then
-					inst.C0 = Handlers.Values.JumpDefaultC0
+			if S.leanCharacter ~= character then
+				S.leanCharacter = character
+				S.leanJoints = {}
+				for _, inst in ipairs(character:GetDescendants()) do
+					if inst:IsA("Motor6D")
+						and (inst.Name == "RootJoint" or inst.Name == "Waist") then
+						S.leanJoints[#S.leanJoints + 1] = inst
+					end
 				end
+			end
+			for _, joint in ipairs(S.leanJoints or {}) do
+				joint.C0 = Handlers.Values.JumpDefaultC0
 			end
 		end
 	end)
@@ -279,7 +287,8 @@ local function refreshNet()
 		local net = folder and folder:FindFirstChild("Net Part")
 		if net and net:IsA("BasePart") then netPart = net break end
 	end
-	if not netPart then
+	if not netPart and os.clock() - (S.netSearchAt or 0) > 5 then
+		S.netSearchAt = os.clock()
 		for _, inst in ipairs(workspace:GetDescendants()) do
 			if inst:IsA("BasePart") and inst.Name == "Net Part" then
 				netPart = inst
