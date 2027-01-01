@@ -255,7 +255,7 @@ end)
 -- ===== Anti Too Low + Auto Spike =====
 S.antiTooLow = S.antiTooLow ~= false
 S.autoSpike = S.autoSpike or false
-S.margin = S.margin or 0.5
+S.margin = math.max(S.margin or 1.5, 1.5)
 S.spikeRange = S.spikeRange or 7
 S.heldCount = S.heldCount or 0
 S.autoSpikeCount = S.autoSpikeCount or 0
@@ -300,7 +300,7 @@ local function isTooLowNow()
 	else
 		dist = math.abs(netPart.Position.X - torso.Position.X)
 	end
-	if dist >= 16 then return false end
+	if dist >= 24 then return false end
 	local netTopY = netPart.Position.Y + netPart.Size.Y / 2
 	-- v2: syarat penuh setinggi puncak net (bukan garis miring Ikasama,
 	-- itu aturan khusus style, bukan aturan WeakHit umum di server),
