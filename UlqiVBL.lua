@@ -203,6 +203,21 @@ RunService.RenderStepped:Connect(function()
 	end
 end)
 
+
+-- Netralkan visual miring badan (lean joint) saat auto tilt/assist aktif,
+-- arah bola tetap dari TiltDirection yang dipaksa di atas.
+RunService:BindToRenderStep("UlqiVBLNoLean", Enum.RenderPriority.Last.Value, function()
+	if not (S.enabled or S.assist) then return end
+	pcall(function()
+		local character = LocalPlayer.Character
+		local root = character and character:FindFirstChild("HumanoidRootPart")
+		local joint = root and root:FindFirstChildOfClass("Motor6D")
+		if joint and Handlers and Handlers.Values and Handlers.Values.JumpDefaultC0 then
+			joint.C0 = Handlers.Values.JumpDefaultC0
+		end
+	end)
+end)
+
 RunService.Heartbeat:Connect(function()
 	local tilt = desiredTilt()
 	if tilt and Handlers and Handlers.Values then
