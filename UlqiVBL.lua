@@ -1076,6 +1076,7 @@ Tab:AddInput({
 		if n then
 			S.hitboxMult = math.clamp(n, 1, 3)
 			applyHitbox()
+			if S.hitboxSlider then S.hitboxSlider:Set(S.hitboxMult) end
 			if S.activityLog then
 				S.activityLog("Hitbox manual: " .. S.hitboxMult .. "x")
 			end
@@ -1088,6 +1089,7 @@ Tab:AddButton({
 	Callback = function()
 		S.hitboxMult = math.clamp(math.floor((S.hitboxMult - 0.05) * 100 + 0.5) / 100, 1, 3)
 		applyHitbox()
+		if S.hitboxSlider then S.hitboxSlider:Set(S.hitboxMult) end
 		if S.activityLog then S.activityLog("Hitbox: " .. S.hitboxMult .. "x") end
 	end,
 })
@@ -1096,13 +1098,14 @@ Tab:AddButton({
 	Callback = function()
 		S.hitboxMult = math.clamp(math.floor((S.hitboxMult + 0.05) * 100 + 0.5) / 100, 1, 3)
 		applyHitbox()
+		if S.hitboxSlider then S.hitboxSlider:Set(S.hitboxMult) end
 		if S.activityLog then S.activityLog("Hitbox: " .. S.hitboxMult .. "x") end
 	end,
 })
-Tab:AddSlider({
+S.hitboxSlider = Tab:AddSlider({
 	Name = "Pengali Hitbox",
 	Description = "1 = normal. Mulai 1.5, kegedean bisa ditolak server",
-	Min = 1, Max = 3, Step = 0.25,
+	Min = 1, Max = 3, Step = 0.05,
 	Default = S.hitboxMult,
 	Callback = function(v)
 		S.hitboxMult = v
