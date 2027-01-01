@@ -68,6 +68,14 @@ local function courtBounds()
 			end
 		end
 	end
+	if not netPart then
+		for _, inst in ipairs(workspace:GetDescendants()) do
+			if inst:IsA("BasePart") and inst.Name == "Net Part" then
+				netPart = inst
+				break
+			end
+		end
+	end
 	local zones = map:FindFirstChild("Zones")
 	if zones then
 		for _, part in zones:GetDescendants() do
@@ -271,6 +279,14 @@ local function refreshNet()
 		local net = folder and folder:FindFirstChild("Net Part")
 		if net and net:IsA("BasePart") then netPart = net break end
 	end
+	if not netPart then
+		for _, inst in ipairs(workspace:GetDescendants()) do
+			if inst:IsA("BasePart") and inst.Name == "Net Part" then
+				netPart = inst
+				break
+			end
+		end
+	end
 	local zones = map:FindFirstChild("Zones")
 	if zones then
 		for _, part in ipairs(zones:GetDescendants()) do
@@ -291,7 +307,7 @@ end
 
 local function isTooLowNow()
 	refreshNet()
-	if not netPart or not courtY then return false end
+	if not netPart then return false end
 	local torso = torsoPart()
 	if not torso then return false end
 	local dist
