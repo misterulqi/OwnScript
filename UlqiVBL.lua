@@ -152,7 +152,7 @@ end
 -- Kedalaman 65% ke arah back line (inset jauh dari garis), lateral mengikuti
 -- posisi badan tapi dijepit 6 stud di dalam side line, jadi badan di dekat
 -- garis pun arah tilt-nya masuk ke dalam, bukan keluar.
-S.assist = S.assist or false
+S.assist = false
 local function assistTarget()
 	local character = LocalPlayer.Character
 	local root = character and character:FindFirstChild("HumanoidRootPart")
@@ -262,7 +262,7 @@ end)
 
 -- ===== Anti Too Low + Auto Spike =====
 S.antiTooLow = S.antiTooLow ~= false
-S.autoSpike = S.autoSpike or false
+S.autoSpike = false
 S.margin = math.max(S.margin or 1.5, 1.5)
 S.spikeRange = S.spikeRange or 7
 S.heldCount = S.heldCount or 0
@@ -1003,30 +1003,6 @@ local Window = Library:CreateWindow({
 if Window.SetStatus then Window:SetStatus("ulqi @ slim") end
 
 local Tab = Window:AddTab({ Name = "Main", Icon = "home" })
-Tab:AddSection("ASSIST")
-Tab:AddToggle({
-	Name = "Assist (Anti Out + Anti Too Low)",
-	Description = "Tilt otomatis ke titik aman di lapangan lawan sesuai posisi badanmu, spike ditahan sampai di atas net",
-	Default = S.assist,
-	Callback = function(v)
-		S.assist = v
-		if v then S.antiTooLow = true end
-	end,
-})
-Tab:AddSection("AUTO SPIKE")
-Tab:AddToggle({
-	Name = "Auto Spike",
-	Description = "Spike otomatis begitu bola masuk jangkauan pas kamu di udara",
-	Default = S.autoSpike,
-	Callback = function(v) S.autoSpike = v end,
-})
-Tab:AddSlider({
-	Name = "Jangkauan Auto Spike (stud)",
-	Description = "Jarak bola ke badan buat memicu spike",
-	Min = 4, Max = 12, Step = 0.5,
-	Default = S.spikeRange,
-	Callback = function(v) S.spikeRange = v end,
-})
 Tab:AddSection("ANTI TOO LOW")
 Tab:AddToggle({
 	Name = "Anti Too Low",
@@ -1039,31 +1015,6 @@ Tab:AddSlider({
 	Min = 0, Max = 2, Step = 0.1,
 	Default = S.margin,
 	Callback = function(v) S.margin = v end,
-})
-Tab:AddSection("AUTO TILT KE UJUNG BACK LINE")
-Tab:AddToggle({
-	Name = "Auto Tilt",
-	Description = "Arah bola dipaksa ke ujung garis belakang lawan",
-	Default = S.enabled,
-	Callback = function(v) S.enabled = v end,
-})
-Tab:AddDropdown({
-	Name = "Target Pojok",
-	Description = "Auto = pojok terjauh dari lawan terdekat",
-	Options = { "Auto", "Kiri", "Kanan" },
-	Default = S.cornerMode,
-	Callback = function(v)
-		if type(v) == "string" then S.cornerMode = v end
-	end,
-})
-Tab:AddToggle({
-	Name = "Tampilkan Penanda",
-	Description = "Penanda merah di pojok target",
-	Default = true,
-	Callback = function(v)
-		S.showMarker = v
-		marker.Transparency = v and 0.35 or 1
-	end,
 })
 Tab:AddSection("HITBOX")
 Tab:AddButton({
