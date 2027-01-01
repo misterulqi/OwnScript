@@ -630,50 +630,6 @@ end)
 
 
 
--- ===== Auto Claim =====
-S.autoClaim = false
-local function tryClaim(name, fn)
-	local ok, a, b = pcall(fn)
-	if ok and a then
-		if S.activityLog then S.activityLog("Claim berhasil: " .. name) end
-		return true
-	end
-	return false
-end
-local function claimEverything()
-	local claimed = 0
-	local function count(name, fn)
-		if tryClaim(name, fn) then claimed += 1 end
-		task.wait(0.6 + math.random() * 0.6)
-	end
-	count("Advent Key", function()
-		return Knit.GetService("AdventService"):ClaimKey():expect()
-	end)
-	count("Level Rewards", function()
-		return Knit.GetService("LevelService"):ClaimLevelRewards():expect()
-	end)
-	count("Daily Reward", function()
-		return Knit.GetService("GameService"):AwardDailyReward():expect()
-	end)
-	count("Quest ClaimAll", function()
-		return Knit.GetService("QuestService"):ClaimAll(true):expect()
-	end)
-	for index = 1, 31 do
-		count("Daily Present " .. index .. " (Free)", function()
-			return Knit.GetService("SeasonService")
-				:ClaimDailyPresent(index, true):expect()
-		end)
-		count("Daily Present " .. index .. " (Quest)", function()
-			return Knit.GetService("SeasonService")
-				:ClaimDailyPresent(index, false):expect()
-		end)
-	end
-	if S.activityLog then
-		S.activityLog(("Auto claim selesai: %d berhasil"):format(claimed))
-	end
-	return claimed
-end
-
 -- ===== Config (Misc) =====
 local HttpService = game:GetService("HttpService")
 local CONFIG_FILE = "UlqiVBL_config.json"
@@ -1274,20 +1230,6 @@ SpinTab:AddToggle({
 
 
 
-SpinTab:AddSection("AUTO CLAIM")
-SpinTab:AddToggle({
-	Name = "Auto Claim",
-	Description = "Claim sekali saja saat dinyalakan",
-	Default = false,
-	Callback = function(v)
-		S.autoClaim = v
-		if v then task.spawn(claimEverything) end
-	end,
-})
-SpinTab:AddButton({
-	Name = "Claim Semua Sekarang",
-	Callback = function() task.spawn(claimEverything) end,
-})
 MiscTab:AddSection("ACTIVITY LOG")
 S.activityLabel = MiscTab:AddLabel("Belum ada aktivitas.")
 activityLog("Ulqi VBL loaded")
