@@ -210,10 +210,14 @@ RunService:BindToRenderStep("UlqiVBLNoLean", Enum.RenderPriority.Last.Value, fun
 	if not (S.enabled or S.assist) then return end
 	pcall(function()
 		local character = LocalPlayer.Character
-		local root = character and character:FindFirstChild("HumanoidRootPart")
-		local joint = root and root:FindFirstChildOfClass("Motor6D")
-		if joint and Handlers and Handlers.Values and Handlers.Values.JumpDefaultC0 then
-			joint.C0 = Handlers.Values.JumpDefaultC0
+		if character and Handlers and Handlers.Values
+			and Handlers.Values.JumpDefaultC0 then
+			for _, inst in ipairs(character:GetDescendants()) do
+				if inst:IsA("Motor6D")
+					and (inst.Name == "RootJoint" or inst.Name == "Waist") then
+					inst.C0 = Handlers.Values.JumpDefaultC0
+				end
+			end
 		end
 	end)
 end)
