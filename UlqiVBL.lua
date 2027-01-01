@@ -325,13 +325,18 @@ if registry and not S.wrapped then
 			S.heldCount += 1
 			task.spawn(function()
 				local started = os.clock()
+				local safe = false
 				while os.clock() - started < 0.6 do
 					task.wait(0.02)
 					local tooLow, torso = isTooLowNow()
-					if not tooLow then break end
+					if not tooLow then safe = true break end
 					if torso and torso.AssemblyLinearVelocity.Y < -2 then break end
 				end
-				S.originalOnMove(request)
+				if safe then
+					S.originalOnMove(request)
+				elseif S.activityLog then
+					S.activityLog("Spike dibatalkan: masih too low")
+				end
 			end)
 			return Enum.ContextActionResult.Sink
 		end
